@@ -317,6 +317,21 @@
   <input id="inpLogo" type="file" accept="image/*" style="display:none" onchange="trocarLogo(event)">
 </aside>
 
+<!-- ============ MODAL TROCAR NOME ============ -->
+<div class="overlay" id="nomeOverlay">
+  <div class="modal">
+    <h3>✏️ Nome do app / estabelecimento</h3>
+    <p class="hint" style="margin-bottom:12px">Pode usar em conveniência, bar, restaurante, etc.</p>
+    <div class="field">
+      <input id="inpNomeApp" placeholder="Ex.: Bar do João" autocomplete="off">
+    </div>
+    <div class="mbtns">
+      <button class="btn-cancel" onclick="fecharNome()">Cancelar</button>
+      <button class="btn-ok" onclick="salvarNomeApp()">Salvar</button>
+    </div>
+  </div>
+</div>
+
 <main>
   <!-- ================= COMANDA ================= -->
   <section id="comandaView" class="view active"></section>
@@ -656,13 +671,19 @@ function aplicarNome(){
   document.title=n;
 }
 function trocarNome(){
-  const atual=nomeApp();
-  const novo=prompt('Nome do app / estabelecimento:', atual);
-  if(novo===null) return;
-  const nome=novo.trim();
+  fecharMenu();
+  document.getElementById('inpNomeApp').value=nomeApp();
+  document.getElementById('nomeOverlay').classList.add('show');
+  setTimeout(()=>document.getElementById('inpNomeApp').focus(),100);
+}
+function fecharNome(){
+  document.getElementById('nomeOverlay').classList.remove('show');
+}
+function salvarNomeApp(){
+  const nome=document.getElementById('inpNomeApp').value.trim();
   if(!nome) return toast('Digite um nome');
   localStorage.setItem(NOME_KEY, nome);
-  aplicarNome(); fecharMenu(); toast('Nome atualizado ✔');
+  aplicarNome(); fecharNome(); toast('Nome atualizado ✔');
 }
 
 /* ---------- Trocar logo do app ---------- */
