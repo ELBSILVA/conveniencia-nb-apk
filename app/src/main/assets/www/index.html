@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Conveniência NB</title>
+<meta name="theme-color" content="#ff7a1a">
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>" type="image/png">
+<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Conveniência NB">
+<style>
+  :root{
+    --bg:#0f1115;
+    --surface:#191c23;
+    --surface2:#222630;
+    --line:#2d323d;
+    --txt:#eef1f6;
+    --muted:#9aa3b2;
+    --accent:#ff7a1a;
+    --accent2:#2563eb;
+    --ok:#22c55e;
+    --danger:#ef4444;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--txt);
+    display:flex;flex-direction:column;height:100vh;overflow:hidden;
+  }
+  button{font-family:inherit;cursor:pointer;border:none}
+  input,select{font-family:inherit;font-size:16px}
+
+  /* ---------- Topbar ---------- */
+  header{
+    background:var(--surface);border-bottom:1px solid var(--line);
+    padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;
+  }
+  header .logo{
+    width:52px;height:44px;border-radius:9px;background:#fff;padding:3px;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;
+  }
+  header .logo img{width:100%;height:100%;object-fit:contain;display:block}
+  header h1{font-size:17px;margin:0;font-weight:700}
+  header small{color:var(--muted);font-weight:500;display:block;font-size:11px}
+  .menu-btn{background:var(--surface2);color:var(--txt);width:42px;height:42px;border-radius:10px;font-size:20px;flex-shrink:0}
+
+  /* ---------- Gaveta / menu ---------- */
+  .drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:60;display:none}
+  .drawer-overlay.show{display:block}
+  .drawer{
+    position:fixed;top:0;right:0;bottom:0;width:82%;max-width:320px;background:var(--surface);
+    border-left:1px solid var(--line);z-index:70;transform:translateX(100%);transition:transform .22s;
+    display:flex;flex-direction:column;padding:0;overflow-y:auto;
+  }
+  .drawer.show{transform:translateX(0)}
+  .drawer-head{display:flex;align-items:center;justify-content:space-between;padding:16px;font-weight:700;font-size:16px;border-bottom:1px solid var(--line)}
+  .drawer-head .dclose{background:none;color:var(--muted);font-size:18px;padding:4px 8px}
+  .drawer-item{
+    background:none;color:var(--txt);text-align:left;padding:15px 16px;font-size:14px;font-weight:600;
+    border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;
+  }
+  .drawer-item:active{background:var(--surface2)}
+
+  /* ---------- Atualizar valores ---------- */
+  .val-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .val-row .vn{flex:1;font-size:14px;font-weight:600;min-width:0}
+  .val-row .vinput{width:95px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--txt);font-size:15px;text-align:right}
+  .val-row .vsave{background:var(--ok);color:#fff;width:40px;height:40px;border-radius:8px;font-size:17px;flex-shrink:0}
+  .val-sec{font-size:13px;font-weight:700;color:var(--accent);margin:14px 0 4px;text-transform:uppercase}
+
+  /* ---------- Tabs ---------- */
+  nav{display:flex;background:var(--surface);border-bottom:1px solid var(--line);flex-shrink:0}
+  nav button{
+    flex:1;background:none;color:var(--muted);padding:12px 4px;font-size:12.5px;font-weight:600;
+    border-bottom:2.5px solid transparent;display:flex;flex-direction:column;align-items:center;gap:3px;
+  }
+  nav button .ic{font-size:17px}
+  nav button.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+  main{flex:1;overflow-y:auto;position:relative}
+  .view{display:none;padding:14px;animation:fade .2s}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+
+  /* ---------- Comanda (seções + produtos) ---------- */
+  #comandaView{padding-bottom:180px}
+  .sec-title{
+    font-size:13px;font-weight:700;color:var(--accent);
+    margin:16px 2px 8px;text-transform:uppercase;letter-spacing:.5px;
+    display:flex;align-items:center;gap:6px;
+  }
+  .sec-title:first-child{margin-top:0}
+
+  /* menu de seções (tela inicial) — cabe tudo em 1 tela, sem rolar */
+  #secMenu{
+    position:absolute;inset:0;padding:14px;display:grid;gap:8px;overflow:hidden;
+  }
+  .sec-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    text-align:center;color:var(--txt);display:flex;flex-direction:column;
+    align-items:center;gap:4px;justify-content:center;transition:.15s;position:relative;
+    padding:6px;min-height:0;overflow:hidden;
+  }
+  .sec-card:active{transform:scale(.97);border-color:var(--accent)}
+  .sec-card .emoji{font-size:clamp(16px,5vh,30px)}
+  .sec-card .snome{font-size:clamp(12px,2.2vh,16px);font-weight:700;line-height:1.15}
+  .sec-card .scount{font-size:clamp(9px,1.4vh,12px);color:var(--muted)}
+  .sec-card .sbadge{
+    position:absolute;top:-1px;right:-1px;background:var(--accent);color:#fff;
+    font-size:12px;font-weight:800;padding:3px 9px;border-bottom-left-radius:10px;
+  }
+  /* barra de voltar */
+  .backbar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .backbar button{
+    background:var(--surface2);border:1px solid var(--line);color:var(--txt);
+    padding:10px 14px;border-radius:10px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;
+  }
+  .backbar .cur{font-size:16px;font-weight:700;color:var(--accent)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:11px;display:flex;flex-direction:column;gap:8px;transition:.15s;position:relative;overflow:hidden;
+  }
+  .card.has{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+  .card .nome{font-size:14px;font-weight:600;line-height:1.2;min-height:34px}
+  .card .preco{font-size:13px;color:var(--muted);font-weight:600}
+  .card .ctrl{display:flex;align-items:center;gap:8px;margin-top:2px}
+  .card .ctrl button{
+    width:38px;height:38px;border-radius:10px;font-size:20px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;color:#fff;
+  }
+  .card .minus{background:var(--surface2);color:var(--txt)}
+  .card .plus{background:var(--accent)}
+  .card .qtd{flex:1;text-align:center;font-size:18px;font-weight:800}
+  .card .badge{
+    position:absolute;top:-1px;right:-1px;background:var(--accent);color:#fff;
+    font-size:12px;font-weight:800;padding:3px 9px;border-bottom-left-radius:10px;
+  }
+  .empty{text-align:center;color:var(--muted);padding:50px 20px;font-size:14px}
+  .empty .big{font-size:40px;margin-bottom:10px}
+
+  /* ---------- Rodapé da comanda (total fixo) ---------- */
+  .footer{
+    position:fixed;left:0;right:0;bottom:0;background:var(--surface);
+    border-top:1px solid var(--line);padding:12px 14px;
+    box-shadow:0 -6px 20px rgba(0,0,0,.35);z-index:40;
+  }
+  .footer .resp{display:flex;gap:8px;margin-bottom:10px}
+  .footer .resp input{
+    flex:1;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
+    padding:11px;color:var(--txt);min-width:0;
+  }
+  .footer .tot{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .footer .tot .lbl{color:var(--muted);font-size:13px}
+  .footer .tot .val{font-size:26px;font-weight:800;color:var(--ok)}
+  .footer .acts{display:flex;gap:8px}
+  .footer .acts button{flex:1;padding:14px;border-radius:12px;font-size:15px;font-weight:700;color:#fff}
+  .btn-clear{background:var(--surface2);color:var(--muted)}
+  .btn-fin{background:var(--ok)}
+  .btn-fin:disabled{opacity:.4}
+
+  /* ---------- Cadastro ---------- */
+  .block{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:14px}
+  .block h3{margin:0 0 12px;font-size:15px;display:flex;align-items:center;gap:7px}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
+  .field input,.field select{
+    width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
+    padding:12px;color:var(--txt);
+  }
+  .btn-add{width:100%;background:var(--accent2);color:#fff;padding:13px;border-radius:11px;font-weight:700;font-size:14px}
+  .btn-add.alt{background:var(--accent)}
+  .list-item{
+    display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);
+    border-radius:10px;margin-bottom:8px;background:var(--surface2);
+  }
+  .list-item .info{flex:1;min-width:0}
+  .list-item .info b{font-size:14px;display:block}
+  .list-item .info span{font-size:12px;color:var(--muted)}
+  .list-item .del{background:none;color:var(--danger);font-size:20px;padding:4px 8px}
+  .tag{display:inline-block;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:11px;color:var(--muted)}
+
+  /* ---------- Caixa ---------- */
+  .caixa-box{border-radius:14px;padding:14px;margin-bottom:14px;border:1px solid var(--line)}
+  .caixa-box.aberto{background:rgba(34,197,94,.1);border-color:var(--ok)}
+  .caixa-box.fechado{background:var(--surface)}
+  .caixa-box .cstatus{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-bottom:4px}
+  .caixa-box .cdot{width:10px;height:10px;border-radius:50%}
+  .caixa-box.aberto .cdot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .caixa-box.fechado .cdot{background:var(--muted)}
+  .caixa-box .cinfo{font-size:12px;color:var(--muted);margin-bottom:10px;line-height:1.5}
+  .caixa-box .cinfo b{color:var(--txt)}
+  .caixa-box button{width:100%;padding:13px;border-radius:11px;font-weight:700;font-size:15px;color:#fff}
+  .btn-abrir{background:var(--ok)}
+  .btn-fechar{background:var(--danger)}
+  /* ---------- Histórico ---------- */
+  .hist-filtro{display:flex;gap:8px;align-items:flex-end;margin-bottom:12px}
+  .hist-filtro input[type=date]{
+    width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
+    padding:11px;color:var(--txt);
+  }
+  .hist-filtro button{padding:11px 14px;border-radius:10px;font-weight:700;font-size:13px;color:#fff;white-space:nowrap}
+  .btn-hoje{background:var(--accent)}
+  .btn-tudo{background:var(--surface2);color:var(--muted)}
+  .btn-tudo.active{background:var(--accent2);color:#fff}
+  .hist-sum{display:flex;gap:10px;margin-bottom:14px}
+  .hist-sum .box{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+  .hist-sum .box .n{font-size:20px;font-weight:800;color:var(--accent)}
+  .hist-sum .box .l{font-size:11px;color:var(--muted);margin-top:2px}
+  .hist-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .hist-card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .hist-card .resp-nm{font-weight:700;font-size:15px}
+  .hist-card .dt{font-size:11px;color:var(--muted);margin-top:2px}
+  .hist-card .vl{font-size:18px;font-weight:800;color:var(--ok);white-space:nowrap}
+  .hist-card .pay{margin-top:8px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px}
+  .hist-card .items{margin-top:8px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;display:none}
+  .hist-card .items.show{display:block}
+  .hist-card .items div{display:flex;justify-content:space-between;padding:2px 0}
+  .hist-card .hdel{background:none;color:var(--danger);font-size:18px;padding:2px 6px;margin-left:4px}
+  .pill{display:inline-block;background:var(--surface2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:11px}
+
+  /* ---------- Modal pagamento ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;display:none;
+    align-items:flex-end;justify-content:center;
+  }
+  .overlay.show{display:flex}
+  .modal{
+    background:var(--surface);width:100%;max-width:480px;border-radius:18px 18px 0 0;
+    padding:18px;max-height:90vh;overflow-y:auto;animation:up .25s;
+  }
+  @keyframes up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .modal h3{margin:0 0 4px;font-size:18px}
+  .modal .mtot{color:var(--ok);font-size:24px;font-weight:800;margin-bottom:14px}
+  .pay-opts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+  .pay-opt{
+    background:var(--surface2);border:2px solid var(--line);border-radius:12px;padding:14px;
+    text-align:center;font-weight:600;font-size:14px;color:var(--txt);
+  }
+  .pay-opt.sel{border-color:var(--accent);background:rgba(255,122,26,.12)}
+  .split-box{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}
+  .split-btn{width:34px;height:34px;border-radius:8px;background:var(--surface);color:var(--txt);border:1px solid var(--line);font-size:18px;font-weight:700}
+  .cash-box{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:none}
+  .cash-box.show{display:block}
+  .cash-box label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+  .cash-box input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--txt);font-size:20px;font-weight:700;text-align:center}
+  .troco{margin-top:12px;text-align:center;font-size:16px}
+  .troco b{font-size:26px;color:var(--accent);display:block;margin-top:4px}
+  .troco.neg b{color:var(--danger)}
+  .modal .mbtns{display:flex;gap:8px}
+  .modal .mbtns button{flex:1;padding:14px;border-radius:12px;font-weight:700;font-size:15px;color:#fff}
+  .btn-cancel{background:var(--surface2);color:var(--muted)}
+  .btn-ok{background:var(--ok)}
+  .btn-ok:disabled{opacity:.4}
+
+  .toast{
+    position:fixed;bottom:200px;left:50%;transform:translateX(-50%);
+    background:var(--ok);color:#fff;padding:12px 20px;border-radius:30px;font-weight:600;
+    z-index:200;opacity:0;transition:.3s;pointer-events:none;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.4)
+  }
+  .toast.show{opacity:1;bottom:220px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+
+  /* ---------- Tela de login ---------- */
+  .lock{position:fixed;inset:0;background:var(--bg);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px}
+  .lock-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:360px}
+  .lock-logo{width:72px;height:60px;background:#fff;border-radius:12px;padding:6px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center}
+  .lock-logo img{width:100%;height:100%;object-fit:contain}
+  .lock-card h2{text-align:center;margin:0 0 4px;font-size:20px}
+  .lock-sub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 18px}
+  .lock-card .btn-add{margin-top:6px}
+  .lock-err{color:var(--danger);font-size:13px;text-align:center;margin-top:10px;min-height:16px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><img src="data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>" alt="NB"></div>
+  <div style="flex:1">
+    <h1 id="appNome">Conveniência NB</h1>
+    <small>Controle de comandas</small>
+  </div>
+  <button class="menu-btn" onclick="abrirMenu()" aria-label="Menu">☰</button>
+</header>
+
+<nav>
+  <button data-tab="comanda" class="active"><span class="ic">🧾</span>Comanda</button>
+  <button data-tab="historico"><span class="ic">📊</span>Histórico</button>
+</nav>
+
+<!-- ============ GAVETA / MENU DE CONFIGURAÇÕES ============ -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="fecharMenu()"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <span>⚙️ Configurações</span>
+    <button onclick="fecharMenu()" class="dclose">✕</button>
+  </div>
+  <button class="drawer-item" onclick="irPara('cadastro')">➕ Cadastro (seções, produtos, pagamentos)</button>
+  <button class="drawer-item" onclick="irPara('valores')">💲 Atualizar valores</button>
+  <button class="drawer-item" onclick="exportarBackup()">⬇️ Exportar backup</button>
+  <button class="drawer-item" onclick="document.getElementById('inpImport').click()">⬆️ Importar backup</button>
+  <button class="drawer-item" onclick="relatorioPDF()">📄 Relatório em PDF</button>
+  <button class="drawer-item" onclick="trocarSenha()">🔒 Trocar senha</button>
+  <button class="drawer-item" onclick="ativarBiometria()">👆 Ativar digital</button>
+  <button class="drawer-item" onclick="trocarNome()">✏️ Trocar nome do app</button>
+  <button class="drawer-item" onclick="document.getElementById('inpLogo').click()">🖼️ Trocar logo</button>
+  <button class="drawer-item" onclick="restaurarLogo()">↩️ Logo padrão</button>
+  <button class="drawer-item" onclick="sair()">🚪 Sair (bloquear)</button>
+  <input id="inpImport" type="file" accept=".json,application/json" style="display:none" onchange="importarBackup(event)">
+  <input id="inpLogo" type="file" accept="image/*" style="display:none" onchange="trocarLogo(event)">
+</aside>
+
+<main>
+  <!-- ================= COMANDA ================= -->
+  <section id="comandaView" class="view active"></section>
+
+  <!-- ================= CADASTRO ================= -->
+  <section id="cadastroView" class="view">
+    <div class="block">
+      <h3>📁 Nova seção</h3>
+      <div class="field">
+        <label>Nome da seção</label>
+        <input id="inpSecao" placeholder="Ex.: Bebidas, Salgados, Doces...">
+      </div>
+      <button class="btn-add" onclick="addSecao()">Adicionar seção</button>
+    </div>
+
+    <div class="block">
+      <h3>📦 Novo produto</h3>
+      <div class="field">
+        <label>Seção</label>
+        <select id="inpProdSecao"></select>
+      </div>
+      <div class="field">
+        <label>Nome do produto</label>
+        <input id="inpProdNome" placeholder="Ex.: Coca-Cola 350ml">
+      </div>
+      <div class="field">
+        <label>Valor (R$)</label>
+        <input id="inpProdValor" type="number" inputmode="decimal" step="0.01" placeholder="0,00">
+      </div>
+      <button class="btn-add alt" onclick="addProduto()">Adicionar produto</button>
+    </div>
+
+    <div class="block">
+      <h3>💳 Meios de pagamento</h3>
+      <div class="field">
+        <label>Nome do meio de pagamento</label>
+        <input id="inpPag" placeholder="Ex.: Cartão de Crédito">
+      </div>
+      <div class="field">
+        <label>Tipo (em dinheiro calcula troco)</label>
+        <select id="inpPagTipo">
+          <option value="normal">Normal (sem troco)</option>
+          <option value="dinheiro">Dinheiro / Espécie (calcula troco)</option>
+        </select>
+      </div>
+      <button class="btn-add" onclick="addPagamento()">Adicionar meio de pagamento</button>
+      <div id="listPag" style="margin-top:12px"></div>
+    </div>
+
+    <div class="block">
+      <h3>🗂️ Seções e produtos cadastrados</h3>
+      <div id="listCadastro"></div>
+    </div>
+
+  </section>
+
+  <!-- ================= ATUALIZAR VALORES ================= -->
+  <section id="valoresView" class="view">
+    <div class="block">
+      <h3>💲 Atualizar valores</h3>
+      <div class="hint" style="margin-top:0;margin-bottom:10px">Altere o preço e toque em salvar (✔). Ou use "Salvar tudo" no fim.</div>
+      <div id="listValores"></div>
+      <button class="btn-add" style="margin-top:4px" onclick="salvarTodosValores()">✔ Salvar tudo</button>
+    </div>
+  </section>
+
+  <!-- ================= HISTÓRICO ================= -->
+  <section id="historicoView" class="view">
+    <div id="caixaBox" class="caixa-box"></div>
+    <div class="hist-filtro">
+      <div class="field" style="flex:1;margin:0">
+        <label>Dia</label>
+        <input id="inpData" type="date" onchange="onMudaData()">
+      </div>
+      <button class="btn-hoje" onclick="histHoje()">Hoje</button>
+      <button class="btn-tudo" onclick="histTudo()" id="btnTudo">Tudo</button>
+    </div>
+    <div class="hist-sum">
+      <div class="box"><div class="n" id="sumQtd">0</div><div class="l">Comandas</div></div>
+      <div class="box"><div class="n" id="sumTotal">R$ 0</div><div class="l">Total</div></div>
+    </div>
+    <div id="listHist"></div>
+  </section>
+</main>
+
+<!-- ================= MODAL PAGAMENTO ================= -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3>Finalizar comanda</h3>
+    <div class="mtot" id="modalTotal">R$ 0,00</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px" id="modalResp"></div>
+
+    <div class="split-box">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="flex:1;font-size:13px;font-weight:600">👥 Dividir por</span>
+        <button class="split-btn" onclick="setPessoas(-1)">−</button>
+        <span id="numPessoas" style="min-width:28px;text-align:center;font-size:18px;font-weight:800">1</span>
+        <button class="split-btn" onclick="setPessoas(1)">+</button>
+        <span style="font-size:13px;color:var(--muted)">pessoa(s)</span>
+      </div>
+      <div id="porPessoa" style="display:none;text-align:center;margin-top:8px;font-size:14px">Cada um paga <b style="color:var(--accent);font-size:20px"></b></div>
+    </div>
+
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px">Meio de pagamento</div>
+    <div class="pay-opts" id="payOpts"></div>
+    <div class="cash-box" id="cashBox">
+      <label>Valor recebido (R$)</label>
+      <input id="inpRecebido" type="number" inputmode="decimal" step="0.01" placeholder="0,00" oninput="calcTroco()">
+      <div class="troco" id="trocoBox" style="display:none">Troco <b id="trocoVal">R$ 0,00</b></div>
+    </div>
+    <div class="mbtns">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-ok" id="btnConfirmar" onclick="confirmarPagamento()" disabled>Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- ============ TELA DE LOGIN / CADASTRO DE SENHA ============ -->
+<div class="lock" id="lockScreen">
+  <div class="lock-card">
+    <div class="lock-logo"><img src="data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>" alt="NB"></div>
+    <div id="lockNome" style="text-align:center;font-weight:800;font-size:16px;color:var(--accent);margin-bottom:6px">Conveniência NB</div>
+    <h2 id="lockTitle">Entrar</h2>
+    <p class="lock-sub" id="lockSub">Digite seu login e senha</p>
+    <div class="field"><label>Login</label><input id="lkUser" autocomplete="off" placeholder="Usuário"></div>
+    <div class="field"><label>Senha</label><input id="lkPass" type="password" placeholder="Senha"></div>
+    <div class="field" id="lkPass2Field" style="display:none"><label>Confirmar senha</label><input id="lkPass2" type="password" placeholder="Repita a senha"></div>
+    <button class="btn-add" id="lkBtn" onclick="lockSubmit()">Entrar</button>
+    <button class="btn-add alt" id="lkBioBtn" style="display:none;margin-top:8px" onclick="entrarComBiometria()">👆 Entrar com digital</button>
+    <div class="lock-err" id="lkErr"></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Conveniência NB — armazenamento 100% local (localStorage)
+   ============================================================ */
+const DB_KEY = 'conveniencia_nb_v1';
+
+const defaultPagamentos = [
+  {id:'p1', nome:'Cartão de Crédito', tipo:'normal'},
+  {id:'p2', nome:'Cartão de Débito',  tipo:'normal'},
+  {id:'p3', nome:'Espécie',           tipo:'dinheiro'},
+  {id:'p4', nome:'Pix',               tipo:'normal'},
+];
+
+let db = load();
+let comanda = {};        // { produtoId: quantidade } — itens da comanda ATIVA
+let comandaAtivaId = null; // id da comanda aberta selecionada
+let payState = {sel:null};
+
+function load(){
+  try{
+    const raw = localStorage.getItem(DB_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  return {secoes:[], produtos:[], pagamentos:[...defaultPagamentos], historico:[], caixas:[], caixaAtual:null, comandasAbertas:[]};
+}
+// garante campos novos em bases antigas
+if(!db.caixas) db.caixas=[];
+if(db.caixaAtual===undefined) db.caixaAtual=null;
+if(!db.comandasAbertas) db.comandasAbertas=[];
+
+// comanda ativa (objeto no db.comandasAbertas)
+function comandaAtiva(){ return db.comandasAbertas.find(c=>c.id===comandaAtivaId) || null; }
+function salvarComandaAtiva(){
+  const c=comandaAtiva();
+  if(c){ c.itens=comanda; c.nome=window._resp||c.nome; save(); }
+}
+function save(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function brl(v){ return 'R$ ' + Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+/* ---------- Navegação de abas ---------- */
+document.querySelectorAll('nav button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById(b.dataset.tab+'View').classList.add('active');
+    if(b.dataset.tab==='comanda'){ salvarComandaAtiva(); comandaAtivaId=null; comanda={}; window._resp=''; secaoAberta=null; renderComanda(); }
+    if(b.dataset.tab==='cadastro') renderCadastro();
+    if(b.dataset.tab==='historico'){
+      if(histData===undefined||histData==='__init__'){ histData=hojeISO(); document.getElementById('inpData').value=histData; }
+      renderHistorico();
+    }
+  };
+});
+
+/* ---------- Toast ---------- */
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+/* ============================================================
+   SEGURANÇA — login/senha (hash) + biometria opcional
+   ============================================================ */
+const AUTH_KEY='conveniencia_nb_auth_v1';
+
+async function hashStr(txt){
+  try{
+    const buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){
+    // fallback simples se crypto.subtle não existir (http)
+    let h=0; for(let i=0;i<txt.length;i++){ h=(h*31+txt.charCodeAt(i))|0; } return 'f'+h;
+  }
+}
+function getAuth(){ try{ return JSON.parse(localStorage.getItem(AUTH_KEY)); }catch(e){ return null; } }
+function setAuth(a){ localStorage.setItem(AUTH_KEY, JSON.stringify(a)); }
+
+let lockMode='login'; // 'login' | 'cadastro'
+
+function initLock(){
+  const auth=getAuth();
+  const lock=document.getElementById('lockScreen');
+  if(!auth){
+    // primeira vez -> cadastrar
+    lockMode='cadastro';
+    document.getElementById('lockTitle').textContent='Criar acesso';
+    document.getElementById('lockSub').textContent='Cadastre um login e senha (primeira vez)';
+    document.getElementById('lkPass2Field').style.display='block';
+    document.getElementById('lkBtn').textContent='Cadastrar';
+  }else{
+    lockMode='login';
+    document.getElementById('lockTitle').textContent='Entrar';
+    document.getElementById('lockSub').textContent='Digite seu login e senha';
+    document.getElementById('lkPass2Field').style.display='none';
+    document.getElementById('lkBtn').textContent='Entrar';
+  }
+  // botão de digital só aparece se já foi ativada
+  const bioBtn=document.getElementById('lkBioBtn');
+  bioBtn.style.display = (auth && auth.bio && bioDisponivel()) ? 'block' : 'none';
+  if(auth) document.getElementById('lkUser').value=auth.user||'';
+  lock.style.display='flex';
+}
+
+async function lockSubmit(){
+  const user=document.getElementById('lkUser').value.trim();
+  const pass=document.getElementById('lkPass').value;
+  const err=document.getElementById('lkErr');
+  err.textContent='';
+  if(!user||!pass){ err.textContent='Preencha login e senha'; return; }
+
+  if(lockMode==='cadastro'){
+    const pass2=document.getElementById('lkPass2').value;
+    if(pass.length<4){ err.textContent='A senha deve ter ao menos 4 caracteres'; return; }
+    if(pass!==pass2){ err.textContent='As senhas não conferem'; return; }
+    const h=await hashStr(pass);
+    setAuth({user, hash:h, bio:false});
+    desbloquear();
+    toast('Acesso criado');
+  }else{
+    const auth=getAuth();
+    const h=await hashStr(pass);
+    if(user.toLowerCase()!==String(auth.user).toLowerCase() || h!==auth.hash){
+      err.textContent='Login ou senha incorretos'; return;
+    }
+    desbloquear();
+  }
+}
+
+function desbloquear(){
+  document.getElementById('lockScreen').style.display='none';
+  document.getElementById('lkPass').value='';
+  if(document.getElementById('lkPass2')) document.getElementById('lkPass2').value='';
+  document.getElementById('lkErr').textContent='';
+}
+
+function sair(){
+  fecharMenu();
+  document.getElementById('lkUser').value=getAuth()?.user||'';
+  initLock();
+}
+
+async function trocarSenha(){
+  fecharMenu();
+  const auth=getAuth(); if(!auth) return;
+  const atual=prompt('Senha atual:'); if(atual===null) return;
+  if(await hashStr(atual)!==auth.hash) return toast('Senha atual incorreta');
+  const nova=prompt('Nova senha (mín. 4 caracteres):'); if(nova===null) return;
+  if(!nova||nova.length<4) return toast('Senha muito curta');
+  const conf=prompt('Confirme a nova senha:'); if(conf===null) return;
+  if(nova!==conf) return toast('As senhas não conferem');
+  auth.hash=await hashStr(nova); setAuth(auth);
+  toast('Senha alterada');
+}
+
+/* ---------- Biometria (digital) opcional via WebAuthn ---------- */
+function bioDisponivel(){ return !!(window.PublicKeyCredential && navigator.credentials); }
+
+async function ativarBiometria(){
+  fecharMenu();
+  if(!bioDisponivel()) return toast('Este aparelho/navegador não suporta digital aqui');
+  try{
+    const cred=await navigator.credentials.create({publicKey:{
+      challenge:crypto.getRandomValues(new Uint8Array(32)),
+      rp:{name:'Conveniência NB'},
+      user:{id:crypto.getRandomValues(new Uint8Array(16)), name:getAuth().user, displayName:getAuth().user},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{userVerification:'required', authenticatorAttachment:'platform'},
+      timeout:60000
+    }});
+    const id=btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+    const auth=getAuth(); auth.bio=true; auth.bioId=id; setAuth(auth);
+    toast('Digital ativada ✔');
+  }catch(e){ toast('Não foi possível ativar a digital'); }
+}
+
+async function entrarComBiometria(){
+  const auth=getAuth();
+  if(!auth||!auth.bio||!bioDisponivel()) return;
+  try{
+    const rawId=Uint8Array.from(atob(auth.bioId), c=>c.charCodeAt(0));
+    await navigator.credentials.get({publicKey:{
+      challenge:crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials:[{type:'public-key', id:rawId}],
+      userVerification:'required', timeout:60000
+    }});
+    desbloquear();
+  }catch(e){ toast('Digital não reconhecida — use a senha'); }
+}
+
+/* ---------- Trocar nome do app ---------- */
+const NOME_KEY='conveniencia_nb_nome_v1';
+function nomeApp(){ return localStorage.getItem(NOME_KEY) || 'Conveniência NB'; }
+function aplicarNome(){
+  const n=nomeApp();
+  const h=document.getElementById('appNome'); if(h) h.textContent=n;
+  const l=document.getElementById('lockNome'); if(l) l.textContent=n;
+  document.title=n;
+}
+function trocarNome(){
+  const atual=nomeApp();
+  const novo=prompt('Nome do app / estabelecimento:', atual);
+  if(novo===null) return;
+  const nome=novo.trim();
+  if(!nome) return toast('Digite um nome');
+  localStorage.setItem(NOME_KEY, nome);
+  aplicarNome(); fecharMenu(); toast('Nome atualizado ✔');
+}
+
+/* ---------- Trocar logo do app ---------- */
+const LOGO_KEY='conveniencia_nb_logo_v1';
+function aplicarLogo(){
+  const logo=localStorage.getItem(LOGO_KEY);
+  if(!logo) return;
+  document.querySelectorAll('header .logo img, .lock-logo img').forEach(img=>{ img.src=logo; });
+}
+function trocarLogo(ev){
+  const file=ev.target.files && ev.target.files[0];
+  if(!file) return;
+  if(file.size > 2*1024*1024){ toast('Imagem muito grande (máx 2MB)'); ev.target.value=''; return; }
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{ localStorage.setItem(LOGO_KEY, e.target.result); aplicarLogo(); fecharMenu(); toast('Logo atualizada ✔'); }
+    catch(err){ toast('Não foi possível salvar a logo'); }
+    ev.target.value='';
+  };
+  reader.readAsDataURL(file);
+}
+function restaurarLogo(){
+  localStorage.removeItem(LOGO_KEY);
+  document.querySelectorAll('header .logo img, .lock-logo img').forEach(img=>{ img.src="data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>"; });
+  fecharMenu(); toast('Logo padrão restaurada');
+}
+
+/* ---------- Menu / gaveta ---------- */
+function abrirMenu(){
+  document.getElementById('drawer').classList.add('show');
+  document.getElementById('drawerOverlay').classList.add('show');
+}
+function fecharMenu(){
+  document.getElementById('drawer').classList.remove('show');
+  document.getElementById('drawerOverlay').classList.remove('show');
+}
+function irPara(tab){
+  fecharMenu();
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  document.getElementById(tab+'View').classList.add('active');
+  if(tab==='cadastro') renderCadastro();
+  if(tab==='valores') renderValores();
+  // esconde o rodapé fixo fora da comanda
+  const f=document.getElementById('fixedFooter'); if(f) f.style.display='none';
+  window.scrollTo(0,0);
+}
+
+/* ---------- Atualizar valores ---------- */
+function renderValores(){
+  const box=document.getElementById('listValores');
+  if(!db.produtos.length){ box.innerHTML='<div class="hint">Nenhum produto cadastrado.</div>'; return; }
+  box.innerHTML=db.secoes.map(s=>{
+    const prods=db.produtos.filter(p=>p.secaoId===s.id);
+    if(!prods.length) return '';
+    return `<div class="val-sec">📁 ${esc(s.nome)}</div>` + prods.map(p=>`
+      <div class="val-row">
+        <span class="vn">${esc(p.nome)}</span>
+        <input class="vinput" id="val-${p.id}" type="number" inputmode="decimal" step="0.01" value="${p.valor}">
+        <button class="vsave" onclick="salvarValor('${p.id}')">✔</button>
+      </div>`).join('');
+  }).join('');
+}
+function salvarValor(id){
+  const inp=document.getElementById('val-'+id);
+  const novo=parseFloat(String(inp.value).replace(',','.'));
+  if(isNaN(novo)||novo<0) return toast('Valor inválido');
+  const p=db.produtos.find(x=>x.id===id);
+  if(p){ p.valor=novo; save(); renderComanda(); toast('Preço atualizado'); }
+}
+function salvarTodosValores(){
+  let ok=0;
+  db.produtos.forEach(p=>{
+    const inp=document.getElementById('val-'+p.id);
+    if(inp){ const n=parseFloat(String(inp.value).replace(',','.')); if(!isNaN(n)&&n>=0){ p.valor=n; ok++; } }
+  });
+  save(); renderComanda();
+  toast(ok+' preço(s) salvos');
+}
+
+/* ============================================================
+   CADASTRO
+   ============================================================ */
+function addSecao(){
+  const nome=document.getElementById('inpSecao').value.trim();
+  if(!nome) return toast('Digite o nome da seção');
+  if(db.secoes.some(s=>s.nome.toLowerCase()===nome.toLowerCase())) return toast('Seção já existe');
+  db.secoes.push({id:uid(), nome});
+  save(); document.getElementById('inpSecao').value='';
+  renderCadastro(); renderComanda();
+  toast('Seção adicionada');
+}
+
+function addProduto(){
+  const secaoId=document.getElementById('inpProdSecao').value;
+  const nome=document.getElementById('inpProdNome').value.trim();
+  const valor=parseFloat(document.getElementById('inpProdValor').value);
+  if(!secaoId) return toast('Cadastre uma seção primeiro');
+  if(!nome) return toast('Digite o nome do produto');
+  if(isNaN(valor)||valor<0) return toast('Digite um valor válido');
+  db.produtos.push({id:uid(), secaoId, nome, valor});
+  save();
+  document.getElementById('inpProdNome').value='';
+  document.getElementById('inpProdValor').value='';
+  renderCadastro(); renderComanda();
+  toast('Produto adicionado');
+}
+
+function addPagamento(){
+  const nome=document.getElementById('inpPag').value.trim();
+  const tipo=document.getElementById('inpPagTipo').value;
+  if(!nome) return toast('Digite o meio de pagamento');
+  db.pagamentos.push({id:uid(), nome, tipo});
+  save(); document.getElementById('inpPag').value='';
+  renderCadastro();
+  toast('Meio de pagamento adicionado');
+}
+
+function delSecao(id){
+  if(!confirm('Excluir seção e todos os seus produtos?')) return;
+  db.secoes=db.secoes.filter(s=>s.id!==id);
+  db.produtos=db.produtos.filter(p=>p.secaoId!==id);
+  save(); renderCadastro(); renderComanda();
+}
+function delProduto(id){
+  db.produtos=db.produtos.filter(p=>p.id!==id);
+  delete comanda[id];
+  save(); renderCadastro(); renderComanda();
+}
+function delPagamento(id){
+  db.pagamentos=db.pagamentos.filter(p=>p.id!==id);
+  save(); renderCadastro();
+}
+
+function renderCadastro(){
+  // select de seções
+  const sel=document.getElementById('inpProdSecao');
+  sel.innerHTML = db.secoes.length
+    ? db.secoes.map(s=>`<option value="${s.id}">${esc(s.nome)}</option>`).join('')
+    : '<option value="">— cadastre uma seção —</option>';
+
+  // meios de pagamento
+  document.getElementById('listPag').innerHTML = db.pagamentos.map(p=>`
+    <div class="list-item">
+      <div class="info"><b>${esc(p.nome)}</b><span>${p.tipo==='dinheiro'?'💵 Calcula troco':'Sem troco'}</span></div>
+      <button class="del" onclick="delPagamento('${p.id}')">🗑️</button>
+    </div>`).join('') || '<div class="hint">Nenhum meio cadastrado.</div>';
+
+  // seções + produtos
+  const box=document.getElementById('listCadastro');
+  if(!db.secoes.length){ box.innerHTML='<div class="hint">Nenhuma seção cadastrada ainda.</div>'; return; }
+  box.innerHTML = db.secoes.map(s=>{
+    const prods=db.produtos.filter(p=>p.secaoId===s.id);
+    return `
+      <div style="margin-bottom:14px">
+        <div class="list-item" style="background:var(--surface);border-color:var(--accent)">
+          <div class="info"><b>📁 ${esc(s.nome)}</b><span>${prods.length} produto(s)</span></div>
+          <button class="del" onclick="delSecao('${s.id}')">🗑️</button>
+        </div>
+        ${prods.map(p=>`
+          <div class="list-item" style="margin-left:14px">
+            <div class="info"><b>${esc(p.nome)}</b><span>${brl(p.valor)}</span></div>
+            <button class="del" onclick="delProduto('${p.id}')">🗑️</button>
+          </div>`).join('')}
+      </div>`;
+  }).join('');
+}
+
+/* ============================================================
+   COMANDA
+   ============================================================ */
+let secaoAberta=null;   // null = tela inicial (menu de seções)
+
+function qtdSecao(secaoId){
+  // total de itens na comanda que pertencem a essa seção
+  let n=0;
+  for(const id in comanda){
+    const p=db.produtos.find(x=>x.id===id);
+    if(p && p.secaoId===secaoId) n+=comanda[id];
+  }
+  return n;
+}
+
+function abrirSecao(id){ secaoAberta=id; renderComanda(); window.scrollTo(0,0); }
+function voltarMenu(){ secaoAberta=null; renderComanda(); window.scrollTo(0,0); }
+
+/* ---------- Comandas abertas (mesas/clientes) ---------- */
+function totalDeComanda(c){
+  let t=0;
+  for(const id in (c.itens||{})){
+    const p=db.produtos.find(x=>x.id===id);
+    if(p) t+=p.valor*c.itens[id];
+  }
+  return t;
+}
+function novaComanda(){
+  const nome=prompt('Nova comanda — nome do cliente ou nº da mesa:','');
+  if(nome===null) return;
+  const nm=nome.trim();
+  if(!nm) return toast('Informe um nome ou mesa');
+  const c={id:uid(), nome:nm, itens:{}, aberta:new Date().toISOString()};
+  db.comandasAbertas.unshift(c); save();
+  abrirComanda(c.id);
+}
+function abrirComanda(id){
+  comandaAtivaId=id;
+  const c=comandaAtiva();
+  comanda = c ? c.itens : {};
+  window._resp = c ? c.nome : '';
+  secaoAberta=null;
+  renderComanda(); window.scrollTo(0,0);
+}
+function voltarComandas(){
+  salvarComandaAtiva();
+  comandaAtivaId=null; comanda={}; window._resp=''; secaoAberta=null;
+  renderComanda(); window.scrollTo(0,0);
+}
+function excluirComanda(id, ev){
+  if(ev) ev.stopPropagation();
+  if(!confirm('Excluir esta comanda aberta? Os itens não lançados serão perdidos.')) return;
+  db.comandasAbertas=db.comandasAbertas.filter(c=>c.id!==id);
+  save();
+  if(comandaAtivaId===id){ comandaAtivaId=null; comanda={}; window._resp=''; }
+  renderComanda();
+}
+
+function renderComanda(){
+  const v=document.getElementById('comandaView');
+  if(!db.produtos.length){
+    v.innerHTML=`<div class="empty"><div class="big">🧾</div>Nenhum produto cadastrado.<br>Vá em <b>Cadastro</b> para começar.</div>`;
+    renderFooter();
+    return;
+  }
+
+  // ===== NÍVEL 1: lista de comandas abertas (mesas/clientes) =====
+  if(comandaAtivaId===null){
+    let html=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
+        <div style="flex:1;font-size:16px;font-weight:700">🧾 Comandas abertas</div>
+        <button onclick="novaComanda()" style="background:var(--ok);color:#fff;padding:11px 16px;border-radius:11px;font-weight:700;font-size:14px">+ Nova comanda</button>
+      </div>`;
+    if(!db.comandasAbertas.length){
+      html+=`<div class="empty"><div class="big">🪑</div>Nenhuma comanda aberta.<br>Toque em <b>+ Nova comanda</b> para começar.</div>`;
+    }else{
+      html+=`<div style="display:flex;flex-direction:column;gap:10px">`;
+      db.comandasAbertas.forEach(c=>{
+        const tot=totalDeComanda(c);
+        const qtd=Object.values(c.itens||{}).reduce((a,b)=>a+b,0);
+        html+=`
+          <div class="hist-card" style="cursor:pointer;display:flex;align-items:center;gap:10px" onclick="abrirComanda('${c.id}')">
+            <div style="flex:1;min-width:0">
+              <div class="resp-nm">🪑 ${esc(c.nome)}</div>
+              <div class="dt">${qtd} item(ns)</div>
+            </div>
+            <div class="vl">${brl(tot)}</div>
+            <button class="hdel" onclick="excluirComanda('${c.id}',event)">🗑️</button>
+          </div>`;
+      });
+      html+=`</div>`;
+    }
+    v.innerHTML=html;
+    renderFooter();
+    return;
+  }
+
+  // ----- NÍVEL 2: menu de seções (tudo em 1 tela) -----
+  if(secaoAberta===null){
+    const secComProd=db.secoes.filter(s=>db.produtos.some(p=>p.secaoId===s.id));
+    if(!secComProd.length){
+      v.innerHTML=`<div class="empty"><div class="big">📁</div>Cadastre produtos nas seções.</div>`;
+      renderFooter(); return;
+    }
+    // cabeçalho com nome da comanda
+    const ca=comandaAtiva();
+    let html=`<div class="backbar" style="position:absolute;top:0;left:0;right:0;z-index:2;padding:10px 14px;background:var(--bg)">
+        <button onclick="voltarComandas()">← Comandas</button>
+        <span class="cur">🪑 ${esc(ca?ca.nome:'')}</span>
+      </div>`;
+    // calcula uma grade equilibrada (ex.: 6 seções -> 2 col x 3 lin)
+    const n=secComProd.length;
+    const cols=Math.ceil(Math.sqrt(n));
+    const rows=Math.ceil(n/cols);
+    html+=`<div id="secMenu" style="top:52px;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">`;
+    secComProd.forEach(s=>{
+      const nq=qtdSecao(s.id);
+      const nprod=db.produtos.filter(p=>p.secaoId===s.id).length;
+      html+=`
+        <button class="sec-card" onclick="abrirSecao('${s.id}')">
+          ${nq>0?`<div class="sbadge">${nq}</div>`:''}
+          <div class="emoji">📁</div>
+          <div class="snome">${esc(s.nome)}</div>
+          <div class="scount">${nprod} produto(s)</div>
+        </button>`;
+    });
+    html+=`</div>`;
+    v.innerHTML=html;
+    renderFooter();
+    return;
+  }
+
+  // ----- DENTRO DE UMA SEÇÃO: produtos -----
+  const s=db.secoes.find(x=>x.id===secaoAberta);
+  if(!s){ secaoAberta=null; return renderComanda(); }
+  const prods=db.produtos.filter(p=>p.secaoId===s.id);
+  let html=`
+    <div class="backbar">
+      <button onclick="voltarMenu()">← Menu</button>
+      <span class="cur">📁 ${esc(s.nome)}</span>
+    </div>
+    <div class="grid">`;
+  prods.forEach(p=>{
+    const q=comanda[p.id]||0;
+    html+=`
+      <div class="card ${q>0?'has':''}">
+        ${q>0?`<div class="badge">${q}x</div>`:''}
+        <div class="nome" onclick="digitarQtd('${p.id}')" style="cursor:pointer">${esc(p.nome)}</div>
+        <div class="preco">${brl(p.valor)}</div>
+        <div class="ctrl">
+          <button class="minus" onclick="chg('${p.id}',-1)">−</button>
+          <div class="qtd" onclick="digitarQtd('${p.id}')">${q}</div>
+          <button class="plus" onclick="chg('${p.id}',1)">+</button>
+        </div>
+      </div>`;
+  });
+  html+=`</div>
+    <div style="text-align:center;margin-top:18px">
+      <button onclick="voltarMenu()" style="background:var(--accent);color:#fff;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px">← Voltar para o menu inicial</button>
+    </div>`;
+  v.innerHTML=html;
+  renderFooter();
+}
+
+function chg(id,delta){
+  comanda[id]=(comanda[id]||0)+delta;
+  if(comanda[id]<=0) delete comanda[id];
+  salvarComandaAtiva();
+  renderComanda();
+}
+
+/* ---- clicar no nome/quantidade do produto -> digitar/colar a quantidade ---- */
+function digitarQtd(id){
+  const p=db.produtos.find(x=>x.id===id);
+  if(!p) return;
+  const atual=comanda[id]||0;
+  const val=prompt(`Quantidade de "${p.nome}":`, atual);
+  if(val===null) return;
+  const n=parseInt(String(val).replace(/\D/g,''),10);
+  if(isNaN(n)||n<0) return toast('Quantidade inválida');
+  if(n<=0) delete comanda[id]; else comanda[id]=n;
+  salvarComandaAtiva();
+  renderComanda();
+}
+
+function totalComanda(){
+  let t=0;
+  for(const id in comanda){
+    const p=db.produtos.find(x=>x.id===id);
+    if(p) t+=p.valor*comanda[id];
+  }
+  return t;
+}
+
+function renderFooter(){
+  let f=document.getElementById('fixedFooter');
+  if(!f){
+    f=document.createElement('div');
+    f.id='fixedFooter'; f.className='footer';
+    document.body.appendChild(f);
+  }
+  const tot=totalComanda();
+  const hasItems=Object.keys(comanda).length>0;
+  const ca=comandaAtiva();
+  f.innerHTML=`
+    <div class="resp">
+      <input id="inpResp" placeholder="Nome do cliente ou nº da mesa" value="${esc(window._resp||'')}">
+    </div>
+    <div class="tot"><span class="lbl">Total ${ca?'· '+esc(ca.nome):'da comanda'}</span><span class="val">${brl(tot)}</span></div>
+    <div class="acts">
+      <button class="btn-clear" onclick="limparComanda()">Limpar</button>
+      <button class="btn-fin" onclick="abrirModal()" ${hasItems?'':'disabled'}>Finalizar</button>
+    </div>`;
+  // footer aparece só DENTRO de uma comanda ativa (em qualquer nível dela)
+  const naComanda=document.getElementById('comandaView').classList.contains('active');
+  f.style.display = (naComanda && comandaAtivaId!==null) ? 'block' : 'none';
+  // no menu de seções (dentro da comanda), o grid ocupa a tela sem rolagem
+  const cv=document.getElementById('comandaView');
+  if(naComanda && comandaAtivaId!==null && secaoAberta===null){
+    cv.style.cssText='padding:0;height:100%;overflow:hidden;position:relative';
+  }else{
+    cv.style.cssText='';
+  }
+  const ri=document.getElementById('inpResp');
+  if(ri) ri.oninput=e=>{ window._resp=e.target.value; const c=comandaAtiva(); if(c){ c.nome=e.target.value; save(); } };
+}
+
+function limparComanda(){
+  if(!Object.keys(comanda).length) return;
+  if(!confirm('Limpar os itens desta comanda?')) return;
+  comanda={};
+  const c=comandaAtiva(); if(c){ c.itens={}; save(); }
+  secaoAberta=null;
+  renderComanda();
+}
+
+/* ============================================================
+   MODAL / PAGAMENTO
+   ============================================================ */
+let numPessoas=1;
+function setPessoas(delta){
+  numPessoas=Math.max(1, numPessoas+delta);
+  document.getElementById('numPessoas').textContent=numPessoas;
+  atualizaPorPessoa();
+}
+function atualizaPorPessoa(){
+  const tot=totalComanda();
+  const box=document.getElementById('porPessoa');
+  if(numPessoas>1){
+    box.style.display='block';
+    box.querySelector('b').textContent=brl(tot/numPessoas);
+  }else{
+    box.style.display='none';
+  }
+}
+
+function abrirModal(){
+  const tot=totalComanda();
+  if(tot<=0) return;
+  payState={sel:null};
+  numPessoas=1;
+  document.getElementById('numPessoas').textContent='1';
+  document.getElementById('porPessoa').style.display='none';
+  document.getElementById('modalTotal').textContent=brl(tot);
+  const resp=window._resp? 'Comanda: '+esc(window._resp) : 'Sem nome informado';
+  document.getElementById('modalResp').textContent=resp;
+  // opções
+  document.getElementById('payOpts').innerHTML=db.pagamentos.map(p=>`
+    <div class="pay-opt" data-id="${p.id}" onclick="selPay('${p.id}')">${esc(p.nome)}</div>`).join('');
+  document.getElementById('cashBox').classList.remove('show');
+  document.getElementById('inpRecebido').value='';
+  document.getElementById('trocoBox').style.display='none';
+  document.getElementById('btnConfirmar').disabled=true;
+  document.getElementById('overlay').classList.add('show');
+}
+function closeModal(){ document.getElementById('overlay').classList.remove('show'); }
+
+function selPay(id){
+  payState.sel=id;
+  document.querySelectorAll('.pay-opt').forEach(o=>o.classList.toggle('sel',o.dataset.id===id));
+  const pag=db.pagamentos.find(p=>p.id===id);
+  const cb=document.getElementById('cashBox');
+  if(pag.tipo==='dinheiro'){
+    cb.classList.add('show'); calcTroco();
+  }else{
+    cb.classList.remove('show');
+    document.getElementById('btnConfirmar').disabled=false;
+  }
+}
+
+function calcTroco(){
+  const tot=totalComanda();
+  const rec=parseFloat(document.getElementById('inpRecebido').value)||0;
+  const tb=document.getElementById('trocoBox');
+  const tv=document.getElementById('trocoVal');
+  const btn=document.getElementById('btnConfirmar');
+  if(rec<=0){ tb.style.display='none'; btn.disabled=true; return; }
+  const troco=rec-tot;
+  tb.style.display='block';
+  if(troco<0){
+    tb.classList.add('neg'); tv.textContent='Falta '+brl(Math.abs(troco));
+    btn.disabled=true;
+  }else{
+    tb.classList.remove('neg'); tv.textContent=brl(troco);
+    btn.disabled=false;
+  }
+}
+
+function confirmarPagamento(){
+  const tot=totalComanda();
+  const pag=db.pagamentos.find(p=>p.id===payState.sel);
+  if(!pag) return;
+  let recebido=null, troco=null;
+  if(pag.tipo==='dinheiro'){
+    recebido=parseFloat(document.getElementById('inpRecebido').value)||0;
+    troco=recebido-tot;
+    if(troco<0) return toast('Valor recebido insuficiente');
+  }
+  const itens=Object.keys(comanda).map(id=>{
+    const p=db.produtos.find(x=>x.id===id);
+    return {nome:p.nome, valor:p.valor, qtd:comanda[id], subtotal:p.valor*comanda[id]};
+  });
+  const cxAberto=caixaAberto();
+  db.historico.unshift({
+    id:uid(), data:new Date().toISOString(),
+    responsavel:window._resp||'', total:tot,
+    pagamento:pag.nome, pagTipo:pag.tipo,
+    recebido, troco, itens,
+    pessoas: numPessoas>1 ? numPessoas : null,
+    porPessoa: numPessoas>1 ? tot/numPessoas : null,
+    caixaId: cxAberto ? cxAberto.id : null
+  });
+  // remove a comanda da lista de abertas (foi paga)
+  if(comandaAtivaId){ db.comandasAbertas=db.comandasAbertas.filter(c=>c.id!==comandaAtivaId); }
+  save();
+  closeModal();
+  comanda={}; window._resp=''; secaoAberta=null; comandaAtivaId=null;
+  renderComanda();
+  toast(numPessoas>1 ? `Finalizada ✔ ${brl(tot/numPessoas)}/pessoa` : 'Comanda finalizada ✔');
+}
+
+/* ============================================================
+   HISTÓRICO
+   ============================================================ */
+/* ============================================================
+   CAIXA (abrir / fechar / sangria / reforço)
+   ============================================================ */
+function caixaAberto(){
+  return db.caixaAtual ? db.caixas.find(c=>c.id===db.caixaAtual && !c.fechamento) : null;
+}
+
+function abrirCaixa(){
+  const v=prompt('Abrir caixa\n\nDinheiro já no caixa (fundo de troco), em R$:', '0');
+  if(v===null) return;
+  const fundo=parseFloat(String(v).replace(',','.'))||0;
+  if(fundo<0) return toast('Valor inválido');
+  const cx={id:uid(), abertura:new Date().toISOString(), fechamento:null, fundo:fundo, movimentos:[]};
+  db.caixas.unshift(cx);
+  db.caixaAtual=cx.id;
+  save(); renderHistorico();
+  toast('Caixa aberto');
+}
+
+function fecharCaixa(){
+  const cx=caixaAberto();
+  if(!cx) return;
+  const r=resumoCaixa(cx);
+  const msg='Fechar o caixa?\n\n'
+    +'Fundo de troco: '+brl(cx.fundo)+'\n'
+    +'Vendas em dinheiro: '+brl(r.dinheiro)+'\n'
+    +'Reforços: '+brl(r.reforcos)+'\n'
+    +'Sangrias: -'+brl(r.sangrias)+'\n'
+    +'= Dinheiro esperado: '+brl(r.esperadoDinheiro)+'\n\n'
+    +'Vendas (todas as formas): '+brl(r.totalVendas);
+  if(!confirm(msg)) return;
+  cx.fechamento=new Date().toISOString();
+  cx.resumo=r;
+  db.caixaAtual=null;
+  save(); renderHistorico();
+  toast('Caixa fechado');
+}
+
+function sangria(){
+  const cx=caixaAberto();
+  if(!cx) return toast('Abra o caixa primeiro');
+  const v=prompt('SANGRIA (retirada de dinheiro)\n\nValor em R$:', '');
+  if(v===null) return;
+  const val=parseFloat(String(v).replace(',','.'))||0;
+  if(val<=0) return toast('Valor inválido');
+  const motivo=prompt('Motivo da sangria (opcional):','')||'';
+  cx.movimentos.push({tipo:'sangria', valor:val, motivo, data:new Date().toISOString()});
+  save(); renderHistorico();
+  toast('Sangria registrada');
+}
+
+function reforco(){
+  const cx=caixaAberto();
+  if(!cx) return toast('Abra o caixa primeiro');
+  const v=prompt('REFORÇO (entrada de dinheiro no caixa)\n\nValor em R$:', '');
+  if(v===null) return;
+  const val=parseFloat(String(v).replace(',','.'))||0;
+  if(val<=0) return toast('Valor inválido');
+  const motivo=prompt('Motivo do reforço (opcional):','')||'';
+  cx.movimentos.push({tipo:'reforco', valor:val, motivo, data:new Date().toISOString()});
+  save(); renderHistorico();
+  toast('Reforço registrado');
+}
+
+function resumoCaixa(cx){
+  // comandas pertencentes a este caixa
+  const comandas=db.historico.filter(h=>h.caixaId===cx.id);
+  let dinheiro=0, totalVendas=0;
+  const porForma={};
+  comandas.forEach(c=>{
+    totalVendas+=c.total;
+    porForma[c.pagamento]=(porForma[c.pagamento]||0)+c.total;
+    if(c.pagTipo==='dinheiro') dinheiro+=c.total;
+  });
+  let sangrias=0, reforcos=0;
+  (cx.movimentos||[]).forEach(m=>{
+    if(m.tipo==='sangria') sangrias+=m.valor;
+    if(m.tipo==='reforco') reforcos+=m.valor;
+  });
+  const esperadoDinheiro = cx.fundo + dinheiro + reforcos - sangrias;
+  return {dinheiro, totalVendas, porForma, sangrias, reforcos, esperadoDinheiro, qtd:comandas.length};
+}
+
+function fmtDataHora(iso){
+  const d=new Date(iso);
+  return d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+
+function renderCaixa(){
+  const box=document.getElementById('caixaBox');
+  const cx=caixaAberto();
+  if(cx){
+    const r=resumoCaixa(cx);
+    box.className='caixa-box aberto';
+    box.innerHTML=`
+      <div class="cstatus"><span class="cdot"></span>Caixa ABERTO</div>
+      <div class="cinfo">
+        Aberto em <b>${fmtDataHora(cx.abertura)}</b><br>
+        Fundo de troco: <b>${brl(cx.fundo)}</b> &nbsp;•&nbsp; Vendas: <b>${brl(r.totalVendas)}</b> (${r.qtd})<br>
+        Dinheiro em caixa (esperado): <b>${brl(r.esperadoDinheiro)}</b>
+        ${r.sangrias>0?`<br>Sangrias: <b>-${brl(r.sangrias)}</b>`:''}
+        ${r.reforcos>0?`<br>Reforços: <b>${brl(r.reforcos)}</b>`:''}
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button class="btn-add" style="background:var(--danger)" onclick="sangria()">− Sangria</button>
+        <button class="btn-add" style="background:var(--accent2)" onclick="reforco()">+ Reforço</button>
+      </div>
+      <button class="btn-fechar" onclick="fecharCaixa()">Fechar caixa</button>`;
+  }else{
+    box.className='caixa-box fechado';
+    const ultimo=db.caixas.find(c=>c.fechamento);
+    box.innerHTML=`
+      <div class="cstatus"><span class="cdot"></span>Caixa FECHADO</div>
+      <div class="cinfo">
+        ${ultimo?`Último fechamento: <b>${fmtDataHora(ultimo.fechamento)}</b>`:'Nenhum caixa aberto ainda.'}
+      </div>
+      <button class="btn-abrir" onclick="abrirCaixa()">Abrir caixa</button>`;
+  }
+}
+
+let histData = '__init__';   // '__init__' = ainda não aberto; 'YYYY-MM-DD' = dia filtrado; null = tudo
+
+function dataLocalISO(d){
+  // data local no formato YYYY-MM-DD (sem fuso UTC)
+  const dt=new Date(d);
+  return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+}
+function hojeISO(){ return dataLocalISO(new Date()); }
+
+function histHoje(){
+  histData=hojeISO();
+  document.getElementById('inpData').value=histData;
+  document.getElementById('btnTudo').classList.remove('active');
+  renderHistorico();
+}
+function histTudo(){
+  histData=null;
+  document.getElementById('inpData').value='';
+  document.getElementById('btnTudo').classList.add('active');
+  renderHistorico();
+}
+
+function onMudaData(){
+  const inp=document.getElementById('inpData');
+  histData = inp.value || null;
+  renderHistorico();
+}
+
+function renderHistorico(){
+  renderCaixa();
+  if(histData==='__init__'){ histData=hojeISO(); const i=document.getElementById('inpData'); if(i) i.value=histData; }
+  // filtra pelo dia selecionado (ou mostra tudo)
+  const todas=db.historico;
+  const h = histData ? todas.filter(c=>dataLocalISO(c.data)===histData) : todas;
+
+  document.getElementById('sumQtd').textContent=h.length;
+  document.getElementById('sumTotal').textContent=brl(h.reduce((a,x)=>a+x.total,0));
+  document.getElementById('btnTudo').classList.toggle('active', histData===null);
+
+  const box=document.getElementById('listHist');
+  if(!h.length){
+    const msg = histData ? 'Nenhuma comanda neste dia.' : 'Nenhuma comanda finalizada ainda.';
+    box.innerHTML='<div class="empty"><div class="big">📊</div>'+msg+'</div>'; return;
+  }
+  box.innerHTML=h.map(c=>{
+    const d=new Date(c.data);
+    const dt=d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const trocoLine = (c.pagTipo==='dinheiro')
+      ? `<span class="pill">Recebido ${brl(c.recebido)}</span><span class="pill">Troco ${brl(c.troco)}</span>` : '';
+    const splitLine = c.pessoas ? `<span class="pill">👥 ${c.pessoas}x ${brl(c.porPessoa)}</span>` : '';
+    return `
+      <div class="hist-card">
+        <div class="top">
+          <div>
+            <div class="resp-nm">${c.responsavel?esc(c.responsavel):'Sem responsável'}</div>
+            <div class="dt">${dt}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="vl">${brl(c.total)}</div>
+            <button class="hdel" onclick="delHist('${c.id}')">🗑️</button>
+          </div>
+        </div>
+        <div class="pay"><span class="pill">💳 ${esc(c.pagamento)}</span>${splitLine}${trocoLine}</div>
+        <div class="items" id="it-${c.id}">
+          ${c.itens.map(i=>`<div><span>${i.qtd}x ${esc(i.nome)}</span><span>${brl(i.subtotal)}</span></div>`).join('')}
+        </div>
+        <div style="text-align:center;margin-top:8px">
+          <span class="tag" style="cursor:pointer" onclick="toggleItens('${c.id}')">ver itens ▾</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+function toggleItens(id){ document.getElementById('it-'+id).classList.toggle('show'); }
+function delHist(id){
+  if(!confirm('Excluir esta comanda do histórico?')) return;
+  db.historico=db.historico.filter(c=>c.id!==id);
+  save(); renderHistorico();
+}
+
+/* ============================================================
+   BACKUP (exportar / importar) + RELATÓRIO PDF
+   ============================================================ */
+function exportarBackup(){
+  const dados = JSON.stringify(db, null, 2);
+  const blob = new Blob([dados], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const hoje = hojeISO();
+  a.href = url;
+  a.download = 'conveniencia-nb-backup-'+hoje+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  toast('Backup exportado');
+}
+
+function importarBackup(ev){
+  const file = ev.target.files && ev.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const novo = JSON.parse(e.target.result);
+      if(!novo || typeof novo!=='object' || !('produtos' in novo)) throw 0;
+      if(!confirm('Importar este backup vai SUBSTITUIR todos os dados atuais deste aparelho. Continuar?')) { ev.target.value=''; return; }
+      db = novo;
+      if(!db.caixas) db.caixas=[];
+      if(db.caixaAtual===undefined) db.caixaAtual=null;
+      if(!db.pagamentos) db.pagamentos=[...defaultPagamentos];
+      if(!db.comandasAbertas) db.comandasAbertas=[];
+      save();
+      comanda={}; window._resp=''; secaoAberta=null; comandaAtivaId=null; histData='__init__';
+      renderComanda(); renderCadastro();
+      toast('Backup importado ✔');
+    }catch(err){
+      toast('Arquivo inválido');
+    }
+    ev.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+function relatorioPDF(){
+  // monta um relatório com o filtro atual do histórico (dia selecionado ou tudo)
+  const todas=db.historico;
+  const h = (histData && histData!=='__init__') ? todas.filter(c=>dataLocalISO(c.data)===histData) : todas;
+  const titulo = (histData && histData!=='__init__')
+    ? 'Relatório do dia '+new Date(histData+'T12:00').toLocaleDateString('pt-BR')
+    : 'Relatório geral';
+
+  // totais por forma de pagamento
+  const porForma={}; let total=0;
+  h.forEach(c=>{ porForma[c.pagamento]=(porForma[c.pagamento]||0)+c.total; total+=c.total; });
+
+  let linhas = h.map(c=>{
+    const d=new Date(c.data);
+    const dt=d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const itens=c.itens.map(i=>i.qtd+'x '+i.nome).join(', ');
+    return `<tr>
+      <td>${dt}</td>
+      <td>${esc(c.responsavel||'-')}</td>
+      <td>${esc(c.pagamento)}</td>
+      <td style="font-size:11px;color:#555">${esc(itens)}</td>
+      <td style="text-align:right;font-weight:bold">${brl(c.total)}</td>
+    </tr>`;
+  }).join('');
+
+  let formasHtml = Object.keys(porForma).map(f=>`<tr><td>${esc(f)}</td><td style="text-align:right">${brl(porForma[f])}</td></tr>`).join('');
+
+  // tabela de produtos cadastrados (por seção, com valores)
+  let produtosHtml = db.secoes.map(s=>{
+    const prods=db.produtos.filter(p=>p.secaoId===s.id);
+    if(!prods.length) return '';
+    const linhasP=prods.map(p=>`<tr><td>${esc(p.nome)}</td><td style="text-align:right">${brl(p.valor)}</td></tr>`).join('');
+    return `<tr><td colspan="2" style="background:#fff3e6;font-weight:bold">📁 ${esc(s.nome)}</td></tr>${linhasP}`;
+  }).join('');
+  if(!produtosHtml) produtosHtml='<tr><td colspan="2">Nenhum produto cadastrado.</td></tr>';
+
+  const win = window.open('', '_blank');
+  if(!win){ toast('Permita abrir a janela do relatório'); return; }
+  win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
+    <title>${titulo} - ${esc(nomeApp())}</title>
+    <style>
+      body{font-family:system-ui,Arial,sans-serif;color:#111;padding:20px;max-width:800px;margin:auto}
+      h1{font-size:20px;margin:0 0 4px}
+      .sub{color:#666;font-size:13px;margin-bottom:16px}
+      table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px}
+      th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}
+      th{background:#f3f3f3}
+      .tot{font-size:16px;font-weight:bold;text-align:right;margin-top:8px}
+      .resumo{background:#faf5ef;border:1px solid #f0c89a;border-radius:8px;padding:12px;margin-bottom:18px}
+      @media print{ .noprint{display:none} }
+      .noprint{margin-bottom:16px}
+      button{padding:10px 18px;font-size:14px;border:none;border-radius:8px;background:#ff7a1a;color:#fff;font-weight:bold;cursor:pointer}
+    </style></head><body>
+    <div class="noprint"><button onclick="window.print()">🖨️ Salvar como PDF / Imprimir</button></div>
+    <h1>${esc(nomeApp())}</h1>
+    <div class="sub">${titulo} &nbsp;•&nbsp; Gerado em ${new Date().toLocaleString('pt-BR')}</div>
+    <div class="resumo">
+      <b>Comandas:</b> ${h.length} &nbsp;&nbsp; <b>Total vendido:</b> ${brl(total)}
+    </div>
+    <h3 style="font-size:15px">Por forma de pagamento</h3>
+    <table><tr><th>Forma</th><th style="text-align:right">Total</th></tr>${formasHtml||'<tr><td colspan="2">—</td></tr>'}</table>
+    <h3 style="font-size:15px">Produtos cadastrados</h3>
+    <table><tr><th>Produto</th><th style="text-align:right">Valor</th></tr>${produtosHtml}</table>
+    <h3 style="font-size:15px">Comandas</h3>
+    <table>
+      <tr><th>Data/Hora</th><th>Responsável/Mesa</th><th>Pagamento</th><th>Itens</th><th style="text-align:right">Valor</th></tr>
+      ${linhas||'<tr><td colspan="5">Nenhuma comanda no período.</td></tr>'}
+    </table>
+    <div class="tot">Total: ${brl(total)}</div>
+    </body></html>`);
+  win.document.close();
+}
+
+/* ---------- util ---------- */
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+/* ---------- init ---------- */
+window._resp='';
+aplicarNome();   // aplica nome customizado, se houver
+aplicarLogo();   // aplica logo customizada, se houver
+renderComanda();
+initLock();   // mostra a tela de login/cadastro ao abrir
+
+</script>
+</body>
+</html>
