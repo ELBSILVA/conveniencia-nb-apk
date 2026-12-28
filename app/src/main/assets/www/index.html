@@ -183,6 +183,17 @@
   .list-item .del{background:none;color:var(--danger);font-size:20px;padding:4px 8px}
   .btn-del-txt{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid var(--danger);border-radius:9px;padding:8px 10px;font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0}
   .btn-voltar-pdv{width:100%;background:var(--accent2);color:#fff;padding:14px;border-radius:12px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .cadastro-footer{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.35);z-index:40;display:none}
+  .cadastro-footer.show{display:block}
+  /* Tela do relatório/PDF */
+  .pdf-screen{position:fixed;inset:0;background:#fff;color:#111;z-index:250;display:none;flex-direction:column}
+  .pdf-screen.show{display:flex}
+  .pdf-bar{display:flex;gap:10px;padding:12px 14px;background:#f3f3f3;border-bottom:1px solid #ddd;position:sticky;top:0;flex-shrink:0}
+  .pdf-bar button{flex:1;padding:12px;border-radius:10px;font-weight:700;font-size:14px;border:none}
+  .pdf-voltar{background:#e5e7eb;color:#111}
+  .pdf-print{background:#ff7a1a;color:#fff}
+  .pdf-body{flex:1;overflow-y:auto;padding:18px;max-width:800px;margin:0 auto;width:100%}
+  @media print{ .pdf-bar{display:none} .pdf-screen{position:static} header,nav,main,.cadastro-footer{display:none !important} }
   .tag{display:inline-block;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:11px;color:var(--muted)}
 
   /* ---------- Caixa ---------- */
@@ -330,6 +341,19 @@
   </div>
 </div>
 
+<!-- ============ MODAL GENÉRICO (prompt/confirm) ============ -->
+<div class="overlay" id="appModal">
+  <div class="modal">
+    <h3 id="amTitulo"></h3>
+    <p class="hint" id="amMsg" style="margin-bottom:12px;white-space:pre-line"></p>
+    <div class="field" id="amField"><input id="amInput" autocomplete="off"></div>
+    <div class="mbtns">
+      <button class="btn-cancel" id="amCancel">Cancelar</button>
+      <button class="btn-ok" id="amOk">OK</button>
+    </div>
+  </div>
+</div>
+
 <main>
   <!-- ================= COMANDA ================= -->
   <section id="comandaView" class="view active"></section>
@@ -383,9 +407,7 @@
       <h3>🗂️ Seções e produtos cadastrados</h3>
       <div id="listCadastro"></div>
     </div>
-
-    <button class="btn-voltar-pdv" onclick="irPara('comanda')">🏠 Voltar ao início (PDV)</button>
-
+    <div style="height:70px"></div>
   </section>
 
   <!-- ================= ATUALIZAR VALORES ================= -->
@@ -416,6 +438,20 @@
     <div id="listHist"></div>
   </section>
 </main>
+
+<!-- rodapé fixo da tela de Cadastro -->
+<div class="cadastro-footer" id="cadastroFooter">
+  <button class="btn-voltar-pdv" onclick="irPara('comanda')">🏠 Voltar ao início (PDV)</button>
+</div>
+
+<!-- ============ TELA DO RELATÓRIO / PDF ============ -->
+<div class="pdf-screen" id="pdfScreen">
+  <div class="pdf-bar">
+    <button class="pdf-voltar" onclick="fecharPDF()">← Voltar</button>
+    <button class="pdf-print" onclick="window.print()">🖨️ Salvar PDF / Imprimir</button>
+  </div>
+  <div class="pdf-body" id="pdfBody"></div>
+</div>
 
 <!-- ================= MODAL PAGAMENTO ================= -->
 <div class="overlay" id="overlay">
@@ -530,6 +566,38 @@ function toast(msg){
   clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1800);
 }
 
+/* ---------- Modais próprios (substituem prompt/confirm do navegador) ---------- */
+function appPrompt(titulo, msg, valorInicial){
+  return new Promise(resolve=>{
+    const ov=document.getElementById('appModal');
+    document.getElementById('amTitulo').textContent=titulo||'';
+    const mEl=document.getElementById('amMsg'); mEl.textContent=msg||''; mEl.style.display=msg?'block':'none';
+    document.getElementById('amField').style.display='block';
+    const inp=document.getElementById('amInput');
+    inp.value=(valorInicial!==undefined&&valorInicial!==null)?valorInicial:'';
+    const ok=document.getElementById('amOk'), cc=document.getElementById('amCancel');
+    const fechar=(val)=>{ ov.classList.remove('show'); ok.onclick=null; cc.onclick=null; inp.onkeydown=null; resolve(val); };
+    ok.onclick=()=>fechar(inp.value);
+    cc.onclick=()=>fechar(null);
+    inp.onkeydown=(e)=>{ if(e.key==='Enter') fechar(inp.value); };
+    ov.classList.add('show');
+    setTimeout(()=>{ inp.focus(); inp.select&&inp.select(); },100);
+  });
+}
+function appConfirm(msg, titulo){
+  return new Promise(resolve=>{
+    const ov=document.getElementById('appModal');
+    document.getElementById('amTitulo').textContent=titulo||'Confirmar';
+    const mEl=document.getElementById('amMsg'); mEl.textContent=msg||''; mEl.style.display='block';
+    document.getElementById('amField').style.display='none';
+    const ok=document.getElementById('amOk'), cc=document.getElementById('amCancel');
+    const fechar=(val)=>{ ov.classList.remove('show'); ok.onclick=null; cc.onclick=null; resolve(val); };
+    ok.onclick=()=>fechar(true);
+    cc.onclick=()=>fechar(false);
+    ov.classList.add('show');
+  });
+}
+
 /* ============================================================
    SEGURANÇA — login/senha (hash) + biometria opcional
    ============================================================ */
@@ -614,11 +682,11 @@ function sair(){
 async function trocarSenha(){
   fecharMenu();
   const auth=getAuth(); if(!auth) return;
-  const atual=prompt('Senha atual:'); if(atual===null) return;
+  const atual=await appPrompt('🔒 Trocar senha','Senha atual:'); if(atual===null) return;
   if(await hashStr(atual)!==auth.hash) return toast('Senha atual incorreta');
-  const nova=prompt('Nova senha (mín. 4 caracteres):'); if(nova===null) return;
+  const nova=await appPrompt('🔒 Nova senha','Mínimo 4 caracteres:'); if(nova===null) return;
   if(!nova||nova.length<4) return toast('Senha muito curta');
-  const conf=prompt('Confirme a nova senha:'); if(conf===null) return;
+  const conf=await appPrompt('🔒 Confirmar senha','Repita a nova senha:'); if(conf===null) return;
   if(nova!==conf) return toast('As senhas não conferem');
   auth.hash=await hashStr(nova); setAuth(auth);
   toast('Senha alterada');
@@ -727,6 +795,8 @@ function irPara(tab){
   if(tab==='valores') renderValores();
   // esconde o rodapé fixo fora da comanda
   const f=document.getElementById('fixedFooter'); if(f) f.style.display='none';
+  // rodapé "Voltar ao início" só na tela de cadastro
+  const cf=document.getElementById('cadastroFooter'); if(cf) cf.classList.toggle('show', tab==='cadastro');
   window.scrollTo(0,0);
 }
 
@@ -800,8 +870,8 @@ function addPagamento(){
   toast('Meio de pagamento adicionado');
 }
 
-function delSecao(id){
-  if(!confirm('Excluir seção e todos os seus produtos?')) return;
+async function delSecao(id){
+  if(!await appConfirm('Excluir seção e todos os seus produtos?')) return;
   db.secoes=db.secoes.filter(s=>s.id!==id);
   db.produtos=db.produtos.filter(p=>p.secaoId!==id);
   save(); renderCadastro(); renderComanda();
@@ -877,8 +947,8 @@ function totalDeComanda(c){
   }
   return t;
 }
-function novaComanda(){
-  const nome=prompt('Nova comanda — nome do cliente ou nº da mesa:','');
+async function novaComanda(){
+  const nome=await appPrompt('🧾 Nova comanda','Nome do cliente ou nº da mesa:','');
   if(nome===null) return;
   const nm=nome.trim();
   if(!nm) return toast('Informe um nome ou mesa');
@@ -899,9 +969,9 @@ function voltarComandas(){
   comandaAtivaId=null; comanda={}; window._resp=''; secaoAberta=null;
   renderComanda(); window.scrollTo(0,0);
 }
-function excluirComanda(id, ev){
+async function excluirComanda(id, ev){
   if(ev) ev.stopPropagation();
-  if(!confirm('Excluir esta comanda aberta? Os itens não lançados serão perdidos.')) return;
+  if(!await appConfirm('Excluir esta comanda aberta? Os itens não lançados serão perdidos.')) return;
   db.comandasAbertas=db.comandasAbertas.filter(c=>c.id!==id);
   save();
   if(comandaAtivaId===id){ comandaAtivaId=null; comanda={}; window._resp=''; }
@@ -1021,11 +1091,11 @@ function chg(id,delta){
 }
 
 /* ---- clicar no nome/quantidade do produto -> digitar/colar a quantidade ---- */
-function digitarQtd(id){
+async function digitarQtd(id){
   const p=db.produtos.find(x=>x.id===id);
   if(!p) return;
   const atual=comanda[id]||0;
-  const val=prompt(`Quantidade de "${p.nome}":`, atual);
+  const val=await appPrompt('Quantidade', p.nome+':', atual);
   if(val===null) return;
   const n=parseInt(String(val).replace(/\D/g,''),10);
   if(isNaN(n)||n<0) return toast('Quantidade inválida');
@@ -1076,9 +1146,9 @@ function renderFooter(){
   if(ri) ri.oninput=e=>{ window._resp=e.target.value; const c=comandaAtiva(); if(c){ c.nome=e.target.value; save(); } };
 }
 
-function limparComanda(){
+async function limparComanda(){
   if(!Object.keys(comanda).length) return;
-  if(!confirm('Limpar os itens desta comanda?')) return;
+  if(!await appConfirm('Limpar os itens desta comanda?')) return;
   comanda={};
   const c=comandaAtiva(); if(c){ c.itens={}; save(); }
   secaoAberta=null;
@@ -1200,8 +1270,8 @@ function caixaAberto(){
   return db.caixaAtual ? db.caixas.find(c=>c.id===db.caixaAtual && !c.fechamento) : null;
 }
 
-function abrirCaixa(){
-  const v=prompt('Abrir caixa\n\nDinheiro já no caixa (fundo de troco), em R$:', '0');
+async function abrirCaixa(){
+  const v=await appPrompt('🟢 Abrir caixa','Dinheiro já no caixa (fundo de troco), em R$:', '0');
   if(v===null) return;
   const fundo=parseFloat(String(v).replace(',','.'))||0;
   if(fundo<0) return toast('Valor inválido');
@@ -1212,7 +1282,7 @@ function abrirCaixa(){
   toast('Caixa aberto');
 }
 
-function fecharCaixa(){
+async function fecharCaixa(){
   const cx=caixaAberto();
   if(!cx) return;
   const r=resumoCaixa(cx);
@@ -1223,7 +1293,7 @@ function fecharCaixa(){
     +'Sangrias: -'+brl(r.sangrias)+'\n'
     +'= Dinheiro esperado: '+brl(r.esperadoDinheiro)+'\n\n'
     +'Vendas (todas as formas): '+brl(r.totalVendas);
-  if(!confirm(msg)) return;
+  if(!await appConfirm(msg)) return;
   cx.fechamento=new Date().toISOString();
   cx.resumo=r;
   db.caixaAtual=null;
@@ -1231,27 +1301,27 @@ function fecharCaixa(){
   toast('Caixa fechado');
 }
 
-function sangria(){
+async function sangria(){
   const cx=caixaAberto();
   if(!cx) return toast('Abra o caixa primeiro');
-  const v=prompt('SANGRIA (retirada de dinheiro)\n\nValor em R$:', '');
+  const v=await appPrompt('🔺 Sangria (retirada)','Valor em R$:', '');
   if(v===null) return;
   const val=parseFloat(String(v).replace(',','.'))||0;
   if(val<=0) return toast('Valor inválido');
-  const motivo=prompt('Motivo da sangria (opcional):','')||'';
+  const motivo=(await appPrompt('Motivo da sangria','Opcional:',''))||'';
   cx.movimentos.push({tipo:'sangria', valor:val, motivo, data:new Date().toISOString()});
   save(); renderHistorico();
   toast('Sangria registrada');
 }
 
-function reforco(){
+async function reforco(){
   const cx=caixaAberto();
   if(!cx) return toast('Abra o caixa primeiro');
-  const v=prompt('REFORÇO (entrada de dinheiro no caixa)\n\nValor em R$:', '');
+  const v=await appPrompt('🔻 Reforço (entrada)','Valor em R$:', '');
   if(v===null) return;
   const val=parseFloat(String(v).replace(',','.'))||0;
   if(val<=0) return toast('Valor inválido');
-  const motivo=prompt('Motivo do reforço (opcional):','')||'';
+  const motivo=(await appPrompt('Motivo do reforço','Opcional:',''))||'';
   cx.movimentos.push({tipo:'reforco', valor:val, motivo, data:new Date().toISOString()});
   save(); renderHistorico();
   toast('Reforço registrado');
@@ -1386,8 +1456,8 @@ function renderHistorico(){
   }).join('');
 }
 function toggleItens(id){ document.getElementById('it-'+id).classList.toggle('show'); }
-function delHist(id){
-  if(!confirm('Excluir esta comanda do histórico?')) return;
+async function delHist(id){
+  if(!await appConfirm('Excluir esta comanda do histórico?')) return;
   db.historico=db.historico.filter(c=>c.id!==id);
   save(); renderHistorico();
 }
@@ -1408,15 +1478,15 @@ function exportarBackup(){
   toast('Backup exportado');
 }
 
-function importarBackup(ev){
+async function importarBackup(ev){
   const file = ev.target.files && ev.target.files[0];
   if(!file) return;
   const reader = new FileReader();
-  reader.onload = e=>{
+  reader.onload = async e=>{
     try{
       const novo = JSON.parse(e.target.result);
       if(!novo || typeof novo!=='object' || !('produtos' in novo)) throw 0;
-      if(!confirm('Importar este backup vai SUBSTITUIR todos os dados atuais deste aparelho. Continuar?')) { ev.target.value=''; return; }
+      if(!await appConfirm('Importar este backup vai SUBSTITUIR todos os dados atuais deste aparelho. Continuar?')) { ev.target.value=''; return; }
       db = novo;
       if(!db.caixas) db.caixas=[];
       if(db.caixaAtual===undefined) db.caixaAtual=null;
@@ -1470,41 +1540,39 @@ function relatorioPDF(){
   }).join('');
   if(!produtosHtml) produtosHtml='<tr><td colspan="2">Nenhum produto cadastrado.</td></tr>';
 
-  const win = window.open('', '_blank');
-  if(!win){ toast('Permita abrir a janela do relatório'); return; }
-  win.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
-    <title>${titulo} - ${esc(nomeApp())}</title>
+  const corpo=`
     <style>
-      body{font-family:system-ui,Arial,sans-serif;color:#111;padding:20px;max-width:800px;margin:auto}
-      h1{font-size:20px;margin:0 0 4px}
-      .sub{color:#666;font-size:13px;margin-bottom:16px}
-      table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px}
-      th,td{border:1px solid #ddd;padding:6px 8px;text-align:left}
-      th{background:#f3f3f3}
-      .tot{font-size:16px;font-weight:bold;text-align:right;margin-top:8px}
-      .resumo{background:#faf5ef;border:1px solid #f0c89a;border-radius:8px;padding:12px;margin-bottom:18px}
-      @media print{ .noprint{display:none} }
-      .noprint{margin-bottom:16px}
-      button{padding:10px 18px;font-size:14px;border:none;border-radius:8px;background:#ff7a1a;color:#fff;font-weight:bold;cursor:pointer}
-    </style></head><body>
-    <div class="noprint"><button onclick="window.print()">🖨️ Salvar como PDF / Imprimir</button></div>
+      #pdfBody h1{font-size:20px;margin:0 0 4px;color:#111}
+      #pdfBody .sub{color:#666;font-size:13px;margin-bottom:16px}
+      #pdfBody table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px}
+      #pdfBody th,#pdfBody td{border:1px solid #ddd;padding:6px 8px;text-align:left;color:#111}
+      #pdfBody th{background:#f3f3f3}
+      #pdfBody .tot{font-size:16px;font-weight:bold;text-align:right;margin-top:8px;color:#111}
+      #pdfBody .resumo{background:#faf5ef;border:1px solid #f0c89a;border-radius:8px;padding:12px;margin-bottom:18px;color:#111}
+      #pdfBody h3{font-size:15px;color:#111}
+    </style>
     <h1>${esc(nomeApp())}</h1>
     <div class="sub">${titulo} &nbsp;•&nbsp; Gerado em ${new Date().toLocaleString('pt-BR')}</div>
     <div class="resumo">
       <b>Comandas:</b> ${h.length} &nbsp;&nbsp; <b>Total vendido:</b> ${brl(total)}
     </div>
-    <h3 style="font-size:15px">Por forma de pagamento</h3>
+    <h3>Por forma de pagamento</h3>
     <table><tr><th>Forma</th><th style="text-align:right">Total</th></tr>${formasHtml||'<tr><td colspan="2">—</td></tr>'}</table>
-    <h3 style="font-size:15px">Produtos cadastrados</h3>
+    <h3>Produtos cadastrados</h3>
     <table><tr><th>Produto</th><th style="text-align:right">Valor</th></tr>${produtosHtml}</table>
-    <h3 style="font-size:15px">Comandas</h3>
+    <h3>Comandas</h3>
     <table>
       <tr><th>Data/Hora</th><th>Responsável/Mesa</th><th>Pagamento</th><th>Itens</th><th style="text-align:right">Valor</th></tr>
       ${linhas||'<tr><td colspan="5">Nenhuma comanda no período.</td></tr>'}
     </table>
-    <div class="tot">Total: ${brl(total)}</div>
-    </body></html>`);
-  win.document.close();
+    <div class="tot">Total: ${brl(total)}</div>`;
+  document.getElementById('pdfBody').innerHTML=corpo;
+  document.getElementById('pdfScreen').classList.add('show');
+  fecharMenu();
+  document.getElementById('pdfScreen').scrollTop=0;
+}
+function fecharPDF(){
+  document.getElementById('pdfScreen').classList.remove('show');
 }
 
 /* ---------- util ---------- */
