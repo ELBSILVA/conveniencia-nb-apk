@@ -149,6 +149,8 @@
     box-shadow:0 -6px 20px rgba(0,0,0,.35);z-index:40;
   }
   .btn-voltar-menu-fix{width:100%;background:var(--accent);color:#fff;padding:12px;border-radius:11px;font-weight:700;font-size:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .preco-item{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid var(--line)}
+  .preco-item .preco-vl{font-size:16px;font-weight:800;color:var(--ok);white-space:nowrap}
   .footer .resp{display:flex;gap:8px;margin-bottom:10px}
   .footer .resp input{
     flex:1;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
@@ -318,7 +320,7 @@
   <button class="drawer-item" onclick="document.getElementById('inpImport').click()">⬆️ Importar backup</button>
   <button class="drawer-item" onclick="relatorioPDF()">📄 Relatório em PDF</button>
   <button class="drawer-item" onclick="trocarSenha()">🔒 Trocar senha</button>
-  <button class="drawer-item" onclick="ativarBiometria()">👆 Ativar digital</button>
+  <button class="drawer-item" onclick="consultarPreco()">🔎 Consultar preço</button>
   <button class="drawer-item" onclick="trocarNome()">✏️ Trocar nome do app</button>
   <button class="drawer-item" onclick="document.getElementById('inpLogo').click()">🖼️ Trocar logo</button>
   <button class="drawer-item" onclick="restaurarLogo()">↩️ Logo padrão</button>
@@ -338,6 +340,20 @@
     <div class="mbtns">
       <button class="btn-cancel" onclick="fecharNome()">Cancelar</button>
       <button class="btn-ok" onclick="salvarNomeApp()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL CONSULTAR PREÇO ============ -->
+<div class="overlay" id="precoOverlay">
+  <div class="modal">
+    <h3>🔎 Consultar preço</h3>
+    <div class="field">
+      <input id="precoBusca" placeholder="Digite o nome do produto..." autocomplete="off" oninput="renderPrecoResultado(this.value)">
+    </div>
+    <div id="precoResultado" style="max-height:50vh;overflow-y:auto;margin-bottom:12px"></div>
+    <div class="mbtns">
+      <button class="btn-ok" onclick="fecharPreco()">Fechar</button>
     </div>
   </div>
 </div>
@@ -499,7 +515,6 @@
     <div class="field"><label>Senha</label><input id="lkPass" type="password" placeholder="Senha"></div>
     <div class="field" id="lkPass2Field" style="display:none"><label>Confirmar senha</label><input id="lkPass2" type="password" placeholder="Repita a senha"></div>
     <button class="btn-add" id="lkBtn" onclick="lockSubmit()">Entrar</button>
-    <button class="btn-add alt" id="lkBioBtn" style="display:none;margin-top:8px" onclick="entrarComBiometria()">👆 Entrar com digital</button>
     <div class="lock-err" id="lkErr"></div>
   </div>
 </div>
@@ -635,9 +650,6 @@ function initLock(){
     document.getElementById('lkPass2Field').style.display='none';
     document.getElementById('lkBtn').textContent='Entrar';
   }
-  // botão de digital só aparece se já foi ativada
-  const bioBtn=document.getElementById('lkBioBtn');
-  bioBtn.style.display = (auth && auth.bio && bioDisponivel()) ? 'block' : 'none';
   if(auth) document.getElementById('lkUser').value=auth.user||'';
   lock.style.display='flex';
 }
@@ -654,7 +666,7 @@ async function lockSubmit(){
     if(pass.length<4){ err.textContent='A senha deve ter ao menos 4 caracteres'; return; }
     if(pass!==pass2){ err.textContent='As senhas não conferem'; return; }
     const h=await hashStr(pass);
-    setAuth({user, hash:h, bio:false});
+    setAuth({user, hash:h});
     desbloquear();
     toast('Acesso criado');
   }else{
@@ -693,39 +705,30 @@ async function trocarSenha(){
   toast('Senha alterada');
 }
 
-/* ---------- Biometria (digital) opcional via WebAuthn ---------- */
-function bioDisponivel(){ return !!(window.PublicKeyCredential && navigator.credentials); }
-
-async function ativarBiometria(){
+/* ---------- Consultar preço ---------- */
+function consultarPreco(){
   fecharMenu();
-  if(!bioDisponivel()) return toast('Este aparelho/navegador não suporta digital aqui');
-  try{
-    const cred=await navigator.credentials.create({publicKey:{
-      challenge:crypto.getRandomValues(new Uint8Array(32)),
-      rp:{name:'Conveniência NB'},
-      user:{id:crypto.getRandomValues(new Uint8Array(16)), name:getAuth().user, displayName:getAuth().user},
-      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
-      authenticatorSelection:{userVerification:'required', authenticatorAttachment:'platform'},
-      timeout:60000
-    }});
-    const id=btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-    const auth=getAuth(); auth.bio=true; auth.bioId=id; setAuth(auth);
-    toast('Digital ativada ✔');
-  }catch(e){ toast('Não foi possível ativar a digital'); }
+  if(!db.produtos.length) return toast('Nenhum produto cadastrado');
+  document.getElementById('precoBusca').value='';
+  renderPrecoResultado('');
+  document.getElementById('precoOverlay').classList.add('show');
+  setTimeout(()=>document.getElementById('precoBusca').focus(),100);
 }
-
-async function entrarComBiometria(){
-  const auth=getAuth();
-  if(!auth||!auth.bio||!bioDisponivel()) return;
-  try{
-    const rawId=Uint8Array.from(atob(auth.bioId), c=>c.charCodeAt(0));
-    await navigator.credentials.get({publicKey:{
-      challenge:crypto.getRandomValues(new Uint8Array(32)),
-      allowCredentials:[{type:'public-key', id:rawId}],
-      userVerification:'required', timeout:60000
-    }});
-    desbloquear();
-  }catch(e){ toast('Digital não reconhecida — use a senha'); }
+function fecharPreco(){ document.getElementById('precoOverlay').classList.remove('show'); }
+function renderPrecoResultado(termo){
+  const t=(termo||'').toLowerCase().trim();
+  const lista = t ? db.produtos.filter(p=>p.nome.toLowerCase().includes(t)) : db.produtos.slice();
+  const box=document.getElementById('precoResultado');
+  if(!lista.length){ box.innerHTML='<div class="hint" style="padding:10px">Nenhum produto encontrado.</div>'; return; }
+  // ordena por nome
+  lista.sort((a,b)=>a.nome.localeCompare(b.nome));
+  box.innerHTML=lista.map(p=>{
+    const sec=db.secoes.find(s=>s.id===p.secaoId);
+    return `<div class="preco-item">
+      <div style="flex:1;min-width:0"><b>${esc(p.nome)}</b><br><span class="tag">${sec?esc(sec.nome):''}</span></div>
+      <div class="preco-vl">${brl(p.valor)}</div>
+    </div>`;
+  }).join('');
 }
 
 /* ---------- Trocar nome do app ---------- */
@@ -957,6 +960,12 @@ async function novaComanda(){
   db.comandasAbertas.unshift(c); save();
   abrirComanda(c.id);
 }
+function novoBalcao(){
+  // venda rápida: cria comanda "Balcão" e já abre nos produtos para finalizar na hora
+  const c={id:uid(), nome:'Balcão', balcao:true, itens:{}, aberta:new Date().toISOString()};
+  db.comandasAbertas.unshift(c); save();
+  abrirComanda(c.id);
+}
 function abrirComanda(id){
   comandaAtivaId=id;
   const c=comandaAtiva();
@@ -989,9 +998,12 @@ function renderComanda(){
 
   // ===== NÍVEL 1: lista de comandas abertas (mesas/clientes) =====
   if(comandaAtivaId===null){
-    let html=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-        <div style="flex:1;font-size:16px;font-weight:700">🧾 Comandas abertas</div>
-        <button onclick="novaComanda()" style="background:var(--ok);color:#fff;padding:11px 16px;border-radius:11px;font-weight:700;font-size:14px">+ Nova comanda</button>
+    let html=`<div style="margin-bottom:14px">
+        <div style="font-size:16px;font-weight:700;margin-bottom:10px">🧾 Comandas / Mesas abertas</div>
+        <div style="display:flex;gap:8px">
+          <button onclick="novoBalcao()" style="flex:1;background:var(--accent);color:#fff;padding:12px;border-radius:11px;font-weight:700;font-size:14px">🏃 Balcão (venda rápida)</button>
+          <button onclick="novaComanda()" style="flex:1;background:var(--ok);color:#fff;padding:12px;border-radius:11px;font-weight:700;font-size:14px">+ Nova comanda</button>
+        </div>
       </div>`;
     if(!db.comandasAbertas.length){
       html+=`<div class="empty"><div class="big">🪑</div>Nenhuma comanda aberta.<br>Toque em <b>+ Nova comanda</b> para começar.</div>`;
@@ -1003,7 +1015,7 @@ function renderComanda(){
         html+=`
           <div class="hist-card" style="cursor:pointer;display:flex;align-items:center;gap:10px" onclick="abrirComanda('${c.id}')">
             <div style="flex:1;min-width:0">
-              <div class="resp-nm">🪑 ${esc(c.nome)}</div>
+              <div class="resp-nm">${c.balcao?'🏃':'🪑'} ${esc(c.nome)}</div>
               <div class="dt">${qtd} item(ns)</div>
             </div>
             <div class="vl">${brl(tot)}</div>
