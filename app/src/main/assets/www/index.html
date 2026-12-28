@@ -40,8 +40,9 @@
     padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;
   }
   header .logo{
-    width:52px;height:44px;border-radius:9px;background:#fff;padding:3px;
+    width:60px;height:52px;border-radius:10px;background:#fff !important;padding:4px;
     display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;
+    box-shadow:0 0 0 1px rgba(0,0,0,.06);
   }
   header .logo img{width:100%;height:100%;object-fit:contain;display:block}
   header h1{font-size:17px;margin:0;font-weight:700}
@@ -268,7 +269,7 @@
   /* ---------- Tela de login ---------- */
   .lock{position:fixed;inset:0;background:var(--bg);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px}
   .lock-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:360px}
-  .lock-logo{width:72px;height:60px;background:#fff;border-radius:12px;padding:6px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center}
+  .lock-logo{width:88px;height:74px;background:#fff !important;border-radius:14px;padding:8px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
   .lock-logo img{width:100%;height:100%;object-fit:contain}
   .lock-card h2{text-align:center;margin:0 0 4px;font-size:20px}
   .lock-sub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 18px}
@@ -434,7 +435,7 @@
 <div class="toast" id="toast"></div>
 
 <!-- ============ TELA DE LOGIN / CADASTRO DE SENHA ============ -->
-<div class="lock" id="lockScreen">
+<div class="lock" id="lockScreen" style="display:flex">
   <div class="lock-card">
     <div class="lock-logo"><img src="data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>" alt="NB"></div>
     <div id="lockNome" style="text-align:center;font-weight:800;font-size:16px;color:var(--accent);margin-bottom:6px">Conveniência NB</div>
@@ -662,6 +663,7 @@ function trocarNome(){
 
 /* ---------- Trocar logo do app ---------- */
 const LOGO_KEY='conveniencia_nb_logo_v1';
+const LOGO_PADRAO=`data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>`;
 function aplicarLogo(){
   const logo=localStorage.getItem(LOGO_KEY);
   if(!logo) return;
@@ -681,7 +683,7 @@ function trocarLogo(ev){
 }
 function restaurarLogo(){
   localStorage.removeItem(LOGO_KEY);
-  document.querySelectorAll('header .logo img, .lock-logo img').forEach(img=>{ img.src="data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>"; });
+  document.querySelectorAll('header .logo img, .lock-logo img').forEach(img=>{ img.src=LOGO_PADRAO; });
   fecharMenu(); toast('Logo padrão restaurada');
 }
 
@@ -1491,7 +1493,12 @@ window._resp='';
 aplicarNome();   // aplica nome customizado, se houver
 aplicarLogo();   // aplica logo customizada, se houver
 renderComanda();
-initLock();   // mostra a tela de login/cadastro ao abrir
+// mostra a tela de login/cadastro ao abrir (com reforço de segurança)
+try{ initLock(); }
+catch(e){
+  // se algo falhar, ainda assim bloqueia a tela por segurança
+  var ls=document.getElementById('lockScreen'); if(ls) ls.style.display='flex';
+}
 
 </script>
 </body>
