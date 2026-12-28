@@ -198,6 +198,12 @@
   .list-item .info span{font-size:12px;color:var(--muted)}
   .list-item .del{background:none;color:var(--danger);font-size:20px;padding:4px 8px}
   .btn-del-txt{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid var(--danger);border-radius:9px;padding:8px 10px;font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0}
+  .ordem-sel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .ordem-sel button{background:var(--surface2);color:var(--muted);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13px;font-weight:700}
+  .ordem-sel button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .mv{display:flex;flex-direction:column;gap:3px;flex-shrink:0}
+  .mv button{background:var(--surface2);color:var(--txt);border:1px solid var(--line);border-radius:7px;width:34px;height:22px;font-size:11px;line-height:1;padding:0}
+  .mv button:disabled{opacity:.3}
   .btn-voltar-pdv{width:100%;background:var(--accent2);color:#fff;padding:14px;border-radius:12px;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
   .cadastro-footer{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:12px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.35);z-index:40;display:none}
   .cadastro-footer.show{display:block}
@@ -567,9 +573,22 @@ function load(){
 if(!db.caixas) db.caixas=[];
 if(db.caixaAtual===undefined) db.caixaAtual=null;
 if(!db.comandasAbertas) db.comandasAbertas=[];
+if(!db.ordemModo) db.ordemModo='alfabetica'; // 'alfabetica' | 'personalizada'
 // adiciona "Nota (fiado)" para quem já usava o app e ainda não tem
 if(db.pagamentos && !db.pagamentos.some(p=>p.tipo==='nota')){
   db.pagamentos.push({id:'p_nota', nome:'Nota (fiado)', tipo:'nota'}); save();
+}
+
+/* ---------- Ordenação de seções e produtos ---------- */
+function secoesOrdenadas(){
+  const arr=db.secoes.slice();
+  if(db.ordemModo==='alfabetica') arr.sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}));
+  return arr;
+}
+function produtosOrdenados(secaoId){
+  const arr=db.produtos.filter(p=>p.secaoId===secaoId);
+  if(db.ordemModo==='alfabetica') arr.sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}));
+  return arr;
 }
 
 // comanda ativa (objeto no db.comandasAbertas)
@@ -831,8 +850,8 @@ function irPara(tab){
 function renderValores(){
   const box=document.getElementById('listValores');
   if(!db.produtos.length){ box.innerHTML='<div class="hint">Nenhum produto cadastrado.</div>'; return; }
-  box.innerHTML=db.secoes.map(s=>{
-    const prods=db.produtos.filter(p=>p.secaoId===s.id);
+  box.innerHTML=secoesOrdenadas().map(s=>{
+    const prods=produtosOrdenados(s.id);
     if(!prods.length) return '';
     return `<div class="val-sec">📁 ${esc(s.nome)}</div>` + prods.map(p=>`
       <div class="val-row">
@@ -914,10 +933,11 @@ function delPagamento(id){
 }
 
 function renderCadastro(){
-  // select de seções
+  // select de seções (ordenado)
   const sel=document.getElementById('inpProdSecao');
-  sel.innerHTML = db.secoes.length
-    ? db.secoes.map(s=>`<option value="${s.id}">${esc(s.nome)}</option>`).join('')
+  const secsOrd=secoesOrdenadas();
+  sel.innerHTML = secsOrd.length
+    ? secsOrd.map(s=>`<option value="${s.id}">${esc(s.nome)}</option>`).join('')
     : '<option value="">— cadastre uma seção —</option>';
 
   // meios de pagamento
@@ -930,21 +950,69 @@ function renderCadastro(){
   // seções + produtos
   const box=document.getElementById('listCadastro');
   if(!db.secoes.length){ box.innerHTML='<div class="hint">Nenhuma seção cadastrada ainda.</div>'; return; }
-  box.innerHTML = db.secoes.map(s=>{
-    const prods=db.produtos.filter(p=>p.secaoId===s.id);
+  const manual = db.ordemModo==='personalizada';
+  // seletor de ordem
+  let html=`<div class="ordem-sel">
+      <span style="font-size:12px;color:var(--muted)">Ordem dos menus:</span>
+      <button class="${!manual?'on':''}" onclick="setOrdem('alfabetica')">🔤 Alfabética</button>
+      <button class="${manual?'on':''}" onclick="setOrdem('personalizada')">↕️ Personalizada</button>
+    </div>`;
+  const secs=secoesOrdenadas();
+  html+=secs.map((s,si)=>{
+    const prods=produtosOrdenados(s.id);
     return `
       <div style="margin-bottom:14px">
         <div class="list-item" style="background:var(--surface);border-color:var(--accent)">
+          ${manual?`<div class="mv"><button onclick="moverSecao('${s.id}',-1)" ${si===0?'disabled':''}>▲</button><button onclick="moverSecao('${s.id}',1)" ${si===secs.length-1?'disabled':''}>▼</button></div>`:''}
           <div class="info"><b>📁 ${esc(s.nome)}</b><span>${prods.length} produto(s)</span></div>
           <button class="btn-del-txt" onclick="delSecao('${s.id}')">🗑️ Excluir seção</button>
         </div>
-        ${prods.map(p=>`
+        ${prods.map((p,pi)=>`
           <div class="list-item" style="margin-left:14px">
+            ${manual?`<div class="mv"><button onclick="moverProduto('${p.id}',-1)" ${pi===0?'disabled':''}>▲</button><button onclick="moverProduto('${p.id}',1)" ${pi===prods.length-1?'disabled':''}>▼</button></div>`:''}
             <div class="info"><b>${esc(p.nome)}</b><span>${brl(p.valor)}</span></div>
             <button class="btn-del-txt" onclick="delProduto('${p.id}')">🗑️ Excluir</button>
           </div>`).join('')}
       </div>`;
   }).join('');
+  box.innerHTML=html;
+}
+
+function setOrdem(modo){
+  db.ordemModo=modo;
+  // ao mudar para personalizada pela 1a vez, "congela" a ordem alfabética atual
+  if(modo==='personalizada'){
+    db.secoes.sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}));
+    // ordena produtos dentro de cada seção, mantendo o agrupamento
+    const novo=[];
+    db.secoes.forEach(s=>{
+      db.produtos.filter(p=>p.secaoId===s.id)
+        .sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}))
+        .forEach(p=>novo.push(p));
+    });
+    // acrescenta produtos órfãos (sem seção) ao final
+    db.produtos.forEach(p=>{ if(!novo.includes(p)) novo.push(p); });
+    db.produtos=novo;
+  }
+  save(); renderCadastro(); renderComanda();
+  toast(modo==='alfabetica'?'Ordem alfabética':'Ordem personalizada (use ▲▼)');
+}
+function moverSecao(id,dir){
+  const i=db.secoes.findIndex(s=>s.id===id);
+  const j=i+dir;
+  if(i<0||j<0||j>=db.secoes.length) return;
+  const t=db.secoes[i]; db.secoes[i]=db.secoes[j]; db.secoes[j]=t;
+  save(); renderCadastro(); renderComanda();
+}
+function moverProduto(id,dir){
+  // reordena só dentro da mesma seção
+  const p=db.produtos.find(x=>x.id===id); if(!p) return;
+  const mesma=db.produtos.filter(x=>x.secaoId===p.secaoId);
+  const pos=mesma.findIndex(x=>x.id===id);
+  const alvo=mesma[pos+dir]; if(!alvo) return;
+  const i=db.produtos.indexOf(p), j=db.produtos.indexOf(alvo);
+  const t=db.produtos[i]; db.produtos[i]=db.produtos[j]; db.produtos[j]=t;
+  save(); renderCadastro(); renderComanda();
 }
 
 /* ============================================================
@@ -1053,7 +1121,7 @@ function renderComanda(){
   }
 
   // ===== NÍVEL 2: PDV rápido (seções na lateral + produtos em grade) =====
-  const secComProd=db.secoes.filter(s=>db.produtos.some(p=>p.secaoId===s.id));
+  const secComProd=secoesOrdenadas().filter(s=>db.produtos.some(p=>p.secaoId===s.id));
   if(!secComProd.length){
     v.innerHTML=`<div class="empty"><div class="big">📁</div>Cadastre produtos nas seções.</div>`;
     renderFooter(); return;
@@ -1062,7 +1130,7 @@ function renderComanda(){
   if(secaoAberta===null || !secComProd.some(s=>s.id===secaoAberta)){
     secaoAberta=secComProd[0].id;
   }
-  const prods=db.produtos.filter(p=>p.secaoId===secaoAberta);
+  const prods=produtosOrdenados(secaoAberta);
 
   // paleta de cores para as seções
   const cores=['#e8402a','#f2b600','#2e9e4f','#2563eb','#8b5cf6','#e5559e','#0ea5a5','#d97706'];
@@ -1098,14 +1166,14 @@ function renderComanda(){
 let pdvTimer=null, pdvLongo=false;
 function pdvTouchStart(id){
   pdvLongo=false;
-  pdvTimer=setTimeout(()=>{ pdvLongo=true; chg(id,-1); if(navigator.vibrate) navigator.vibrate(30); }, 500);
+  pdvTimer=setTimeout(()=>{ pdvLongo=true; if(navigator.vibrate) navigator.vibrate(30); digitarQtd(id); }, 500);
 }
 function pdvTouchEnd(){
   if(pdvTimer){ clearTimeout(pdvTimer); pdvTimer=null; }
 }
 
 function chg(id,delta){
-  // se acabou de fazer toque longo (que já removeu 1), ignora o clique simples (+1)
+  // se acabou de fazer toque longo (que abriu a correção), ignora o clique simples (+1)
   if(delta>0 && pdvLongo){ pdvLongo=false; return; }
   comanda[id]=(comanda[id]||0)+delta;
   if(comanda[id]<=0) delete comanda[id];
