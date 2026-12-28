@@ -414,6 +414,7 @@
         <select id="inpPagTipo">
           <option value="normal">Normal (sem troco)</option>
           <option value="dinheiro">Dinheiro / Espécie (calcula troco)</option>
+          <option value="nota">Nota / Fiado (pede nome da pessoa)</option>
         </select>
       </div>
       <button class="btn-add" onclick="addPagamento()">Adicionar meio de pagamento</button>
@@ -495,6 +496,10 @@
       <input id="inpRecebido" type="number" inputmode="decimal" step="0.01" placeholder="0,00" oninput="calcTroco()">
       <div class="troco" id="trocoBox" style="display:none">Troco <b id="trocoVal">R$ 0,00</b></div>
     </div>
+    <div class="cash-box" id="notaBox">
+      <label>Nome da pessoa (fiado/nota)</label>
+      <input id="inpNotaNome" type="text" placeholder="Quem ficou devendo" style="font-size:16px;text-align:left" oninput="checkNota()">
+    </div>
     <div class="mbtns">
       <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
       <button class="btn-ok" id="btnConfirmar" onclick="confirmarPagamento()" disabled>Confirmar</button>
@@ -530,6 +535,7 @@ const defaultPagamentos = [
   {id:'p2', nome:'Cartão de Débito',  tipo:'normal'},
   {id:'p3', nome:'Espécie',           tipo:'dinheiro'},
   {id:'p4', nome:'Pix',               tipo:'normal'},
+  {id:'p5', nome:'Nota (fiado)',      tipo:'nota'},
 ];
 
 let db = load();
@@ -548,6 +554,10 @@ function load(){
 if(!db.caixas) db.caixas=[];
 if(db.caixaAtual===undefined) db.caixaAtual=null;
 if(!db.comandasAbertas) db.comandasAbertas=[];
+// adiciona "Nota (fiado)" para quem já usava o app e ainda não tem
+if(db.pagamentos && !db.pagamentos.some(p=>p.tipo==='nota')){
+  db.pagamentos.push({id:'p_nota', nome:'Nota (fiado)', tipo:'nota'}); save();
+}
 
 // comanda ativa (objeto no db.comandasAbertas)
 function comandaAtiva(){ return db.comandasAbertas.find(c=>c.id===comandaAtivaId) || null; }
@@ -900,7 +910,7 @@ function renderCadastro(){
   // meios de pagamento
   document.getElementById('listPag').innerHTML = db.pagamentos.map(p=>`
     <div class="list-item">
-      <div class="info"><b>${esc(p.nome)}</b><span>${p.tipo==='dinheiro'?'💵 Calcula troco':'Sem troco'}</span></div>
+      <div class="info"><b>${esc(p.nome)}</b><span>${p.tipo==='dinheiro'?'💵 Calcula troco':(p.tipo==='nota'?'📒 Pede nome (fiado)':'Sem troco')}</span></div>
       <button class="del" onclick="delPagamento('${p.id}')">🗑️</button>
     </div>`).join('') || '<div class="hint">Nenhum meio cadastrado.</div>';
 
@@ -1202,6 +1212,8 @@ function abrirModal(){
   document.getElementById('cashBox').classList.remove('show');
   document.getElementById('inpRecebido').value='';
   document.getElementById('trocoBox').style.display='none';
+  document.getElementById('notaBox').classList.remove('show');
+  document.getElementById('inpNotaNome').value='';
   document.getElementById('btnConfirmar').disabled=true;
   document.getElementById('overlay').classList.add('show');
 }
@@ -1212,12 +1224,26 @@ function selPay(id){
   document.querySelectorAll('.pay-opt').forEach(o=>o.classList.toggle('sel',o.dataset.id===id));
   const pag=db.pagamentos.find(p=>p.id===id);
   const cb=document.getElementById('cashBox');
+  const nb=document.getElementById('notaBox');
+  nb.classList.remove('show');
   if(pag.tipo==='dinheiro'){
     cb.classList.add('show'); calcTroco();
+  }else if(pag.tipo==='nota'){
+    cb.classList.remove('show');
+    nb.classList.add('show');
+    // pré-preenche com o nome da comanda, se houver
+    const inp=document.getElementById('inpNotaNome');
+    if(!inp.value && window._resp) inp.value=window._resp;
+    checkNota();
+    setTimeout(()=>inp.focus(),80);
   }else{
     cb.classList.remove('show');
     document.getElementById('btnConfirmar').disabled=false;
   }
+}
+function checkNota(){
+  const nome=document.getElementById('inpNotaNome').value.trim();
+  document.getElementById('btnConfirmar').disabled = !nome;
 }
 
 function calcTroco(){
@@ -1242,11 +1268,15 @@ function confirmarPagamento(){
   const tot=totalComanda();
   const pag=db.pagamentos.find(p=>p.id===payState.sel);
   if(!pag) return;
-  let recebido=null, troco=null;
+  let recebido=null, troco=null, notaNome=null;
   if(pag.tipo==='dinheiro'){
     recebido=parseFloat(document.getElementById('inpRecebido').value)||0;
     troco=recebido-tot;
     if(troco<0) return toast('Valor recebido insuficiente');
+  }
+  if(pag.tipo==='nota'){
+    notaNome=document.getElementById('inpNotaNome').value.trim();
+    if(!notaNome) return toast('Informe o nome da pessoa (nota)');
   }
   const itens=Object.keys(comanda).map(id=>{
     const p=db.produtos.find(x=>x.id===id);
@@ -1255,8 +1285,8 @@ function confirmarPagamento(){
   const cxAberto=caixaAberto();
   db.historico.unshift({
     id:uid(), data:new Date().toISOString(),
-    responsavel:window._resp||'', total:tot,
-    pagamento:pag.nome, pagTipo:pag.tipo,
+    responsavel: notaNome || window._resp || '', total:tot,
+    pagamento:pag.nome, pagTipo:pag.tipo, notaNome,
     recebido, troco, itens,
     pessoas: numPessoas>1 ? numPessoas : null,
     porPessoa: numPessoas>1 ? tot/numPessoas : null,
