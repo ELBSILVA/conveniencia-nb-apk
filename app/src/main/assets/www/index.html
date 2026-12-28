@@ -151,6 +151,19 @@
   .btn-voltar-menu-fix{width:100%;background:var(--accent);color:#fff;padding:12px;border-radius:11px;font-weight:700;font-size:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px}
   .preco-item{display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid var(--line)}
   .preco-item .preco-vl{font-size:16px;font-weight:800;color:var(--ok);white-space:nowrap}
+  /* ---------- PDV rápido (seções lateral + produtos grade) ---------- */
+  .pdv-wrap{position:absolute;inset:0;display:flex;gap:4px;padding:4px;background:#1a1d24}
+  .pdv-lateral{display:flex;flex-direction:column;gap:4px;width:84px;flex-shrink:0;overflow-y:auto;padding-bottom:6px}
+  .pdv-sec{position:relative;height:88px;flex-shrink:0;border-radius:8px;color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;line-height:1.1;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .pdv-sec.ativa{outline:3px solid #fff;outline-offset:-3px}
+  .pdv-sec-nome{word-break:break-word}
+  .pdv-sec-badge{position:absolute;top:2px;right:2px;background:#fff;color:#111;font-size:11px;font-weight:800;border-radius:10px;padding:1px 6px}
+  .pdv-grade{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:98px;gap:4px;overflow-y:auto;align-content:start;padding-bottom:6px}
+  .pdv-prod{position:relative;background:linear-gradient(#2c4a8a,#1a2f66);border-radius:8px;color:#fff;font-weight:700;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6px 4px;line-height:1.15;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+  .pdv-prod.tem{outline:3px solid #fff;outline-offset:-3px;background:linear-gradient(#1a2f8a,#101e5c)}
+  .pdv-prod-nome{word-break:break-word}
+  .pdv-prod-preco{margin-top:4px;font-weight:800;font-size:13px}
+  .pdv-prod-badge{position:absolute;top:2px;right:2px;background:#fff;color:#111;font-size:12px;font-weight:800;border-radius:6px;padding:1px 6px}
   .footer .resp{display:flex;gap:8px;margin-bottom:10px}
   .footer .resp input{
     flex:1;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
@@ -1039,71 +1052,61 @@ function renderComanda(){
     return;
   }
 
-  // ----- NÍVEL 2: menu de seções (tudo em 1 tela) -----
-  if(secaoAberta===null){
-    const secComProd=db.secoes.filter(s=>db.produtos.some(p=>p.secaoId===s.id));
-    if(!secComProd.length){
-      v.innerHTML=`<div class="empty"><div class="big">📁</div>Cadastre produtos nas seções.</div>`;
-      renderFooter(); return;
-    }
-    // cabeçalho com nome da comanda
-    const ca=comandaAtiva();
-    let html=`<div class="backbar" style="position:absolute;top:0;left:0;right:0;z-index:2;padding:10px 14px;background:var(--bg)">
-        <button onclick="voltarComandas()">← Comandas</button>
-        <span class="cur">🪑 ${esc(ca?ca.nome:'')}</span>
-      </div>`;
-    // calcula uma grade equilibrada (ex.: 6 seções -> 2 col x 3 lin)
-    const n=secComProd.length;
-    const cols=Math.ceil(Math.sqrt(n));
-    const rows=Math.ceil(n/cols);
-    html+=`<div id="secMenu" style="top:52px;grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">`;
-    secComProd.forEach(s=>{
-      const nq=qtdSecao(s.id);
-      const nprod=db.produtos.filter(p=>p.secaoId===s.id).length;
-      html+=`
-        <button class="sec-card" onclick="abrirSecao('${s.id}')">
-          ${nq>0?`<div class="sbadge">${nq}</div>`:''}
-          <div class="emoji">📁</div>
-          <div class="snome">${esc(s.nome)}</div>
-          <div class="scount">${nprod} produto(s)</div>
-        </button>`;
-    });
-    html+=`</div>`;
-    v.innerHTML=html;
-    renderFooter();
-    return;
+  // ===== NÍVEL 2: PDV rápido (seções na lateral + produtos em grade) =====
+  const secComProd=db.secoes.filter(s=>db.produtos.some(p=>p.secaoId===s.id));
+  if(!secComProd.length){
+    v.innerHTML=`<div class="empty"><div class="big">📁</div>Cadastre produtos nas seções.</div>`;
+    renderFooter(); return;
   }
+  // se nenhuma seção selecionada, abre a primeira
+  if(secaoAberta===null || !secComProd.some(s=>s.id===secaoAberta)){
+    secaoAberta=secComProd[0].id;
+  }
+  const prods=db.produtos.filter(p=>p.secaoId===secaoAberta);
 
-  // ----- DENTRO DE UMA SEÇÃO: produtos -----
-  const s=db.secoes.find(x=>x.id===secaoAberta);
-  if(!s){ secaoAberta=null; return renderComanda(); }
-  const prods=db.produtos.filter(p=>p.secaoId===s.id);
-  let html=`
-    <div class="backbar">
-      <button onclick="voltarMenu()">← Menu</button>
-      <span class="cur">📁 ${esc(s.nome)}</span>
-    </div>
-    <div class="grid">`;
-  prods.forEach(p=>{
+  // paleta de cores para as seções
+  const cores=['#e8402a','#f2b600','#2e9e4f','#2563eb','#8b5cf6','#e5559e','#0ea5a5','#d97706'];
+
+  let lateral=secComProd.map((s,i)=>{
+    const nq=qtdSecao(s.id);
+    const cor=cores[i%cores.length];
+    const ativa=s.id===secaoAberta;
+    return `<button class="pdv-sec ${ativa?'ativa':''}" style="background:${cor}" onclick="abrirSecao('${s.id}')">
+      ${nq>0?`<span class="pdv-sec-badge">${nq}</span>`:''}
+      <span class="pdv-sec-nome">${esc(s.nome)}</span>
+    </button>`;
+  }).join('');
+
+  let grade=prods.map(p=>{
     const q=comanda[p.id]||0;
-    html+=`
-      <div class="card ${q>0?'has':''}">
-        ${q>0?`<div class="badge">${q}x</div>`:''}
-        <div class="nome" onclick="digitarQtd('${p.id}')" style="cursor:pointer">${esc(p.nome)}</div>
-        <div class="preco">${brl(p.valor)}</div>
-        <div class="ctrl">
-          <button class="minus" onclick="chg('${p.id}',-1)">−</button>
-          <div class="qtd" onclick="digitarQtd('${p.id}')">${q}</div>
-          <button class="plus" onclick="chg('${p.id}',1)">+</button>
-        </div>
-      </div>`;
-  });
-  html+=`</div><div style="height:20px"></div>`;
-  v.innerHTML=html;
+    return `<button class="pdv-prod ${q>0?'tem':''}" onclick="chg('${p.id}',1)" oncontextmenu="chg('${p.id}',-1);return false" ontouchstart="pdvTouchStart('${p.id}')" ontouchend="pdvTouchEnd()">
+      ${q>0?`<span class="pdv-prod-badge">${q}x</span>`:''}
+      <span class="pdv-prod-nome">${esc(p.nome)}</span>
+      <span class="pdv-prod-preco">${brl(p.valor)}</span>
+    </button>`;
+  }).join('');
+
+  v.innerHTML=`
+    <div class="pdv-wrap">
+      <div class="pdv-lateral">${lateral}</div>
+      <div class="pdv-grade">${grade}</div>
+    </div>`;
   renderFooter();
 }
 
+/* ---- toque longo = remover 1 (sem atrapalhar o toque simples = +1) ---- */
+let pdvTimer=null, pdvLongo=false;
+function pdvTouchStart(id){
+  pdvLongo=false;
+  pdvTimer=setTimeout(()=>{ pdvLongo=true; chg(id,-1); if(navigator.vibrate) navigator.vibrate(30); }, 500);
+}
+function pdvTouchEnd(){
+  if(pdvTimer){ clearTimeout(pdvTimer); pdvTimer=null; }
+}
+
 function chg(id,delta){
+  // se acabou de fazer toque longo (que já removeu 1), ignora o clique simples (+1)
+  if(delta>0 && pdvLongo){ pdvLongo=false; return; }
   comanda[id]=(comanda[id]||0)+delta;
   if(comanda[id]<=0) delete comanda[id];
   salvarComandaAtiva();
@@ -1144,7 +1147,7 @@ function renderFooter(){
   const hasItems=Object.keys(comanda).length>0;
   const ca=comandaAtiva();
   f.innerHTML=`
-    ${secaoAberta!==null?`<button class="btn-voltar-menu-fix" onclick="voltarMenu()">← Voltar para o menu inicial</button>`:''}
+    <button class="btn-voltar-menu-fix" onclick="voltarComandas()">← Voltar às comandas/mesas</button>
     <div class="resp">
       <input id="inpResp" placeholder="Nome do cliente ou nº da mesa" value="${esc(window._resp||'')}">
     </div>
@@ -1153,12 +1156,12 @@ function renderFooter(){
       <button class="btn-clear" onclick="limparComanda()">Limpar</button>
       <button class="btn-fin" onclick="abrirModal()" ${hasItems?'':'disabled'}>Finalizar</button>
     </div>`;
-  // footer aparece só DENTRO de uma comanda ativa (em qualquer nível dela)
+  // footer aparece só DENTRO de uma comanda ativa
   const naComanda=document.getElementById('comandaView').classList.contains('active');
   f.style.display = (naComanda && comandaAtivaId!==null) ? 'block' : 'none';
-  // no menu de seções (dentro da comanda), o grid ocupa a tela sem rolagem
+  // dentro da comanda, a grade PDV ocupa a tela toda
   const cv=document.getElementById('comandaView');
-  if(naComanda && comandaAtivaId!==null && secaoAberta===null){
+  if(naComanda && comandaAtivaId!==null){
     cv.style.cssText='padding:0;height:100%;overflow:hidden;position:relative';
   }else{
     cv.style.cssText='';
