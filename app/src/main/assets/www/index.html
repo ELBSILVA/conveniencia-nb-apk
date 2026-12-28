@@ -148,6 +148,7 @@
     border-top:1px solid var(--line);padding:12px 14px;
     box-shadow:0 -6px 20px rgba(0,0,0,.35);z-index:40;
   }
+  .btn-voltar-menu-fix{width:100%;background:var(--accent);color:#fff;padding:12px;border-radius:11px;font-weight:700;font-size:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:6px}
   .footer .resp{display:flex;gap:8px;margin-bottom:10px}
   .footer .resp input{
     flex:1;background:var(--surface2);border:1px solid var(--line);border-radius:10px;
@@ -1075,10 +1076,7 @@ function renderComanda(){
         </div>
       </div>`;
   });
-  html+=`</div>
-    <div style="text-align:center;margin-top:18px">
-      <button onclick="voltarMenu()" style="background:var(--accent);color:#fff;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px">← Voltar para o menu inicial</button>
-    </div>`;
+  html+=`</div><div style="height:20px"></div>`;
   v.innerHTML=html;
   renderFooter();
 }
@@ -1124,6 +1122,7 @@ function renderFooter(){
   const hasItems=Object.keys(comanda).length>0;
   const ca=comandaAtiva();
   f.innerHTML=`
+    ${secaoAberta!==null?`<button class="btn-voltar-menu-fix" onclick="voltarMenu()">← Voltar para o menu inicial</button>`:''}
     <div class="resp">
       <input id="inpResp" placeholder="Nome do cliente ou nº da mesa" value="${esc(window._resp||'')}">
     </div>
