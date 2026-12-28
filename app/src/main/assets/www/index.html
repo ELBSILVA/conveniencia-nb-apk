@@ -485,7 +485,7 @@
 <div class="pdf-screen" id="pdfScreen">
   <div class="pdf-bar">
     <button class="pdf-voltar" onclick="fecharPDF()">← Voltar</button>
-    <button class="pdf-print" onclick="window.print()">🖨️ Salvar PDF / Imprimir</button>
+    <button class="pdf-print" onclick="compartilharRelatorio()">📤 Compartilhar</button>
   </div>
   <div class="pdf-body" id="pdfBody"></div>
 </div>
@@ -1682,9 +1682,55 @@ function relatorioPDF(){
   document.getElementById('pdfScreen').classList.add('show');
   fecharMenu();
   document.getElementById('pdfScreen').scrollTop=0;
+
+  // ----- monta versão TEXTO (para compartilhar no WhatsApp/e-mail) -----
+  let txt = `*${nomeApp()}*\n${titulo}\nGerado em ${new Date().toLocaleString('pt-BR')}\n`;
+  txt += `\n*Comandas:* ${h.length}\n*Total vendido:* ${brl(total)}\n`;
+  txt += `\n*Por forma de pagamento:*\n`;
+  const formas=Object.keys(porForma);
+  txt += formas.length ? formas.map(f=>`• ${f}: ${brl(porForma[f])}`).join('\n') : '—';
+  txt += `\n\n*Comandas do período:*\n`;
+  if(h.length){
+    txt += h.map(c=>{
+      const d=new Date(c.data);
+      const dt=d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+      const itens=c.itens.map(i=>i.qtd+'x '+i.nome).join(', ');
+      return `• ${dt} — ${c.responsavel||'-'} — ${c.pagamento} — ${brl(c.total)}\n   ${itens}`;
+    }).join('\n');
+  }else{
+    txt += 'Nenhuma comanda no período.';
+  }
+  txt += `\n\n*TOTAL: ${brl(total)}*`;
+  window.__relatorioTxt = txt;
+  window.__relatorioTitulo = titulo;
 }
 function fecharPDF(){
   document.getElementById('pdfScreen').classList.remove('show');
+}
+async function compartilharRelatorio(){
+  const texto = window.__relatorioTxt || '';
+  if(!texto) return toast('Gere o relatório primeiro');
+  // 1) ponte nativa do app Android (abre WhatsApp, e-mail, etc.)
+  if(window.Android && typeof window.Android.compartilhar==='function'){
+    window.Android.compartilhar(texto);
+    return;
+  }
+  // 2) navegador com Web Share API
+  if(navigator.share){
+    try{
+      await navigator.share({ title: window.__relatorioTitulo||'Relatório', text: texto });
+      return;
+    }catch(e){
+      if(e && e.name==='AbortError') return; // usuário cancelou
+    }
+  }
+  // 3) fallback: copia para a área de transferência
+  try{
+    await navigator.clipboard.writeText(texto);
+    toast('Relatório copiado! Cole no WhatsApp/e-mail');
+  }catch(e){
+    toast('Não foi possível compartilhar neste aparelho');
+  }
 }
 
 /* ---------- util ---------- */

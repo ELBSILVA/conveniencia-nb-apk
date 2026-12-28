@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -83,7 +84,26 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // ponte JS -> Android para compartilhar texto (WhatsApp, e-mail, etc.)
+        webView.addJavascriptInterface(new WebAppBridge(), "Android");
+
         webView.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    public class WebAppBridge {
+        @JavascriptInterface
+        public void compartilhar(String texto) {
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, texto);
+                Intent chooser = Intent.createChooser(send, "Compartilhar relatório");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(chooser);
+            } catch (Exception e) {
+                // ignora
+            }
+        }
     }
 
     @Override
