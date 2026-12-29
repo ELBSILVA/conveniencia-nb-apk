@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Conveniência NB</title>
+<title>Comandas</title>
 <meta name="theme-color" content="#ff7a1a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Conveniência NB">
+<meta name="apple-mobile-web-app-title" content="Comandas">
 <style>
   :root{
     --bg:#0f1115;
@@ -325,7 +325,7 @@
 <header>
   <div class="logo"><img id="logoHeader" src="" alt="NB"></div>
   <div style="flex:1">
-    <h1 id="appNome">Conveniência NB</h1>
+    <h1 id="appNome">Meu Estabelecimento</h1>
     <small>Controle de comandas</small>
   </div>
   <button class="menu-btn" onclick="abrirMenu()" aria-label="Menu">☰</button>
@@ -553,7 +553,7 @@
 <div class="lock" id="lockScreen" style="display:flex">
   <div class="lock-card">
     <div class="lock-logo"><img id="logoLock" src="" alt="NB"></div>
-    <div id="lockNome" style="text-align:center;font-weight:800;font-size:16px;color:var(--accent);margin-bottom:6px">Conveniência NB</div>
+    <div id="lockNome" style="text-align:center;font-weight:800;font-size:16px;color:var(--accent);margin-bottom:6px">Meu Estabelecimento</div>
     <h2 id="lockTitle">Entrar</h2>
     <p class="lock-sub" id="lockSub">Digite seu login e senha</p>
     <!-- escolha do tipo (só no cadastro) -->
@@ -912,7 +912,7 @@ function renderPrecoResultado(termo){
 
 /* ---------- Trocar nome do app ---------- */
 const NOME_KEY='conveniencia_nb_nome_v1';
-function nomeApp(){ return localStorage.getItem(NOME_KEY) || 'Conveniência NB'; }
+function nomeApp(){ return localStorage.getItem(NOME_KEY) || 'Meu Estabelecimento'; }
 function aplicarNome(){
   const n=nomeApp();
   const h=document.getElementById('appNome'); if(h) h.textContent=n;
@@ -937,7 +937,7 @@ function salvarNomeApp(){
 
 /* ---------- Trocar logo do app ---------- */
 const LOGO_KEY='conveniencia_nb_logo_v1';
-const LOGO_PADRAO=`data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23fff"/><path d="M18 82 L18 20 L34 20 L58 56 L58 20 L72 20 L72 82 L56 82 L32 46 L32 82 Z" fill="%23e8202a"/><path d="M62 20 L92 20 Q108 20 108 38 Q108 50 98 51 Q110 53 110 68 Q110 82 92 82 L62 82 Z M78 32 L78 45 L90 45 Q96 45 96 38 Q96 32 90 32 Z M78 57 L78 70 L91 70 Q97 70 97 63 Q97 57 91 57 Z" fill="%231a1a1a"/><path d="M8 70 Q8 95 60 95 Q112 95 112 70" fill="none" stroke="%2329b6e8" stroke-width="7" stroke-linecap="round"/></svg>`;
+const LOGO_PADRAO=`data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100"><rect width="120" height="100" fill="%23f1f3f5"/><g fill="none" stroke="%239aa3ad" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M28 34 L40 34 L48 70 L86 70 L94 44 L44 44"/><circle cx="52" cy="82" r="5"/><circle cx="82" cy="82" r="5"/></g></svg>`;
 function aplicarLogo(){
   const logo=localStorage.getItem(LOGO_KEY) || LOGO_PADRAO;
   document.querySelectorAll('header .logo img, .lock-logo img').forEach(img=>{ img.src=logo; });
@@ -1353,7 +1353,7 @@ function renderComanda(){
   }
 
   // ===== NÍVEL 2: PDV rápido (seções na lateral + produtos em grade) =====
-  const secComProd=secoesOrdenadas().filter(s=>db.produtos.some(p=>p.secaoId===s.id));
+  let secComProd=secoesOrdenadas().filter(s=>db.produtos.some(p=>p.secaoId===s.id));
   if(!secComProd.length){
     v.innerHTML=`<div class="empty"><div class="big">📁</div>Cadastre produtos nas seções.</div>`;
     renderFooter(); return;
@@ -1362,6 +1362,9 @@ function renderComanda(){
   if(secaoAberta===null || !secComProd.some(s=>s.id===secaoAberta)){
     secaoAberta=secComProd[0].id;
   }
+  // a seção selecionada sobe para o topo; as demais seguem na ordem
+  const ativaObj=secComProd.find(s=>s.id===secaoAberta);
+  secComProd=[ativaObj, ...secComProd.filter(s=>s.id!==secaoAberta)];
   const prods=produtosOrdenados(secaoAberta);
 
   // paleta de cores para as seções
