@@ -1288,9 +1288,9 @@ function qtdSecao(secaoId){
   return n;
 }
 
-function abrirSecao(id){ secaoAberta=id; window.pdvPagina=1; renderComanda(); window.scrollTo(0,0); }
+function abrirSecao(id){ secaoAberta=id; window.pdvPagina=1; window.pdvAlinharSecao=true; renderComanda(); window.scrollTo(0,0); }
 function mudarPagina(d){ window.pdvPagina=(window.pdvPagina||1)+d; renderComanda(); }
-function mudarPaginaSecao(d){ window.pdvPaginaSecao=(window.pdvPaginaSecao||1)+d; renderComanda(); }
+function mudarPaginaSecao(d){ window.pdvAlinharSecao=false; window.pdvPaginaSecao=(window.pdvPaginaSecao||1)+d; renderComanda(); }
 function voltarMenu(){ secaoAberta=null; renderComanda(); window.scrollTo(0,0); }
 
 /* ---------- Comandas abertas (mesas/clientes) ---------- */
@@ -1322,7 +1322,7 @@ function abrirComanda(id){
   const c=comandaAtiva();
   comanda = c ? c.itens : {};
   window._resp = c ? c.nome : '';
-  secaoAberta=null;
+  secaoAberta=null; window.pdvPagina=1; window.pdvPaginaSecao=1; window.pdvAlinharSecao=true;
   renderComanda(); window.scrollTo(0,0);
 }
 function voltarComandas(){
@@ -1399,11 +1399,14 @@ function renderComanda(){
   const SEC_POR_PAGINA=6;
   const totalPagSec=Math.max(1, Math.ceil(secComProd.length/SEC_POR_PAGINA));
   if(window.pdvPaginaSecao===undefined) window.pdvPaginaSecao=1;
+  // ao TROCAR de seção, pula para a página onde ela está; ao paginar, respeita a escolha
+  if(window.pdvAlinharSecao){
+    const idxAtiva=secComProd.findIndex(s=>s.id===secaoAberta);
+    if(idxAtiva>=0) window.pdvPaginaSecao=Math.floor(idxAtiva/SEC_POR_PAGINA)+1;
+    window.pdvAlinharSecao=false;
+  }
   if(window.pdvPaginaSecao>totalPagSec) window.pdvPaginaSecao=totalPagSec;
   if(window.pdvPaginaSecao<1) window.pdvPaginaSecao=1;
-  // garante que a seção aberta esteja na página mostrada
-  const idxAtiva=secComProd.findIndex(s=>s.id===secaoAberta);
-  if(idxAtiva>=0) window.pdvPaginaSecao=Math.floor(idxAtiva/SEC_POR_PAGINA)+1;
   const iniSec=(window.pdvPaginaSecao-1)*SEC_POR_PAGINA;
   const pagSecoes=secComProd.slice(iniSec, iniSec+SEC_POR_PAGINA);
 
