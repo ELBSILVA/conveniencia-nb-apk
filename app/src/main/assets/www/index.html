@@ -1335,8 +1335,8 @@ function addSecao(){
   const nome=document.getElementById('inpSecao').value.trim();
   if(!nome) return toast('Digite o nome da seção');
   if(db.secoes.some(s=>s.nome.toLowerCase()===nome.toLowerCase())) return toast('Seção já existe');
-  db.secoes.push({id:uid(), nome});
-  save(); document.getElementById('inpSecao').value='';
+  db.secoes.push({id:uid(), nome, criadoEm:new Date().toISOString()});
+  subirVersao(); document.getElementById('inpSecao').value='';
   renderCadastro(); renderComanda();
   toast('Seção adicionada');
 }
@@ -1348,8 +1348,8 @@ function addProduto(){
   if(!secaoId) return toast('Cadastre uma seção primeiro');
   if(!nome) return toast('Digite o nome do produto');
   if(isNaN(valor)||valor<0) return toast('Digite um valor válido');
-  db.produtos.push({id:uid(), secaoId, nome, valor});
-  save();
+  db.produtos.push({id:uid(), secaoId, nome, valor, criadoEm:new Date().toISOString()});
+  subirVersao();
   document.getElementById('inpProdNome').value='';
   document.getElementById('inpProdValor').value='';
   renderCadastro(); renderComanda();
@@ -2165,14 +2165,14 @@ async function delHist(id){
 function mesclarDB(outro){
   if(!outro || typeof outro!=='object') return {add:0};
   let add=0;
-  // helper: une por id, mantendo o mais recente quando houver "editadoEm"
+  // une por id SEM duplicar; mantém a versão com editadoEm mais recente
   function uneLista(local, externo, campoData){
-    const map={}; (local||[]).forEach(x=>{ if(x.id) map[x.id]=x; });
+    local=local||[];
+    const map={}; local.forEach(x=>{ if(x.id) map[x.id]=x; });
     (externo||[]).forEach(x=>{
-      if(!x.id){ local.push(x); add++; return; }
+      if(!x || !x.id) return;                 // ignora sem id (não duplica mais)
       if(!map[x.id]){ local.push(x); map[x.id]=x; add++; }
       else if(campoData && x[campoData] && (!map[x.id][campoData] || new Date(x[campoData])>new Date(map[x.id][campoData]))){
-        // versão externa é mais recente -> atualiza no lugar
         Object.assign(map[x.id], x);
       }
     });
@@ -2186,48 +2186,85 @@ function mesclarDB(outro){
   // 2) SANGRIAS: junta pelo id
   db.sangrias = uneLista(db.sangrias||[], outro.sangrias||[]);
 
-  // 3) SEÇÕES e PRODUTOS: une pelo id (mais recente vence se houver editadoEm)
+  // 3) SEÇÕES e PRODUTOS: une por id
   db.secoes = uneLista(db.secoes||[], outro.secoes||[], 'editadoEm');
   db.produtos = uneLista(db.produtos||[], outro.produtos||[], 'editadoEm');
 
-  // 4) PAGAMENTOS: une pelo id
-  db.pagamentos = uneLista(db.pagamentos||[], outro.pagamentos||[]);
+  // 3b) DEDUPLICA seções por nome (mesma seção cadastrada nos 2 aparelhos)
+  const secPorNome={}; const remapSec={};
+  db.secoes.forEach(s=>{
+    const k=(s.nome||'').trim().toLowerCase();
+    if(secPorNome[k]){ remapSec[s.id]=secPorNome[k].id; }   // duplicata -> aponta para a 1ª
+    else secPorNome[k]=s;
+  });
+  db.secoes=db.secoes.filter(s=>!remapSec[s.id]);
+  // produtos que apontavam para seção duplicada passam para a seção mantida
+  db.produtos.forEach(p=>{ if(remapSec[p.secaoId]) p.secaoId=remapSec[p.secaoId]; });
+  // DEDUPLICA produtos por (seção+nome)
+  const prodPorChave={}; const remapProd={};
+  db.produtos.forEach(p=>{
+    const k=p.secaoId+'|'+(p.nome||'').trim().toLowerCase();
+    if(prodPorChave[k]){ remapProd[p.id]=prodPorChave[k].id; }
+    else prodPorChave[k]=p;
+  });
+  db.produtos=db.produtos.filter(p=>!remapProd[p.id]);
 
-  // 5) LIXEIRA (exclusões): junta pelo id e aplica — o que um apagou fica apagado
+  // 4) PAGAMENTOS: une pelo id + deduplica por nome
+  db.pagamentos = uneLista(db.pagamentos||[], outro.pagamentos||[]);
+  const pgPorNome={}; db.pagamentos=db.pagamentos.filter(p=>{ const k=(p.nome||'').toLowerCase(); if(pgPorNome[k]) return false; pgPorNome[k]=1; return true; });
+
+  // 5) LIXEIRA (exclusões): junta pelo id. Só remove se a exclusão for MAIS RECENTE
+  //    que a criação do item (evita apagar algo recriado depois).
   db.lixeira = uneLista(db.lixeira||[], outro.lixeira||[]);
-  // remove dos ativos tudo que está na lixeira (respeita exclusões dos dois)
   const apagadosProd={}, apagadosSec={};
   (db.lixeira||[]).forEach(it=>{
-    if(it.tipo==='produto' && it.dados && it.dados.produto) apagadosProd[it.dados.produto.id]=1;
-    if(it.tipo==='secao' && it.dados && it.dados.secao) apagadosSec[it.dados.secao.id]=1;
+    const quando=it.apagadoEm||0;
+    if(it.tipo==='produto' && it.dados && it.dados.produto) apagadosProd[it.dados.produto.id]=quando;
+    if(it.tipo==='secao' && it.dados && it.dados.secao) apagadosSec[it.dados.secao.id]=quando;
   });
-  db.produtos = db.produtos.filter(p=>!apagadosProd[p.id]);
-  db.secoes = db.secoes.filter(s=>!apagadosSec[s.id]);
+  db.produtos = db.produtos.filter(p=>{
+    const apg=apagadosProd[p.id]; if(!apg) return true;
+    const criado=p.criadoEm?new Date(p.criadoEm).getTime():0;
+    return criado>apg;  // mantém só se foi criado DEPOIS de ter sido apagado
+  });
+  db.secoes = db.secoes.filter(s=>{
+    const apg=apagadosSec[s.id]; if(!apg) return true;
+    const criado=s.criadoEm?new Date(s.criadoEm).getTime():0;
+    return criado>apg;
+  });
 
-  // 6) COMANDAS ABERTAS: mescla pelo código usando o log por item (vale a alteração mais recente)
-  const mapCom={}; (db.comandasAbertas||[]).forEach(c=>{ if(c.codigo) mapCom[c.codigo]=c; });
+  // 6) COMANDAS ABERTAS: casa pelo NOME (ou código) — mesma mesa não duplica, soma os itens
+  function chaveComanda(c){ return (c.nome||'').trim().toLowerCase() || ('cod:'+(c.codigo||'')); }
+  const mapCom={};
+  (db.comandasAbertas||[]).forEach(c=>{ mapCom[chaveComanda(c)]=c; });
   (outro.comandasAbertas||[]).forEach(oc=>{
-    if(!oc.codigo){ db.comandasAbertas.push(oc); add++; return; }
-    if(!mapCom[oc.codigo]){ db.comandasAbertas.unshift(oc); mapCom[oc.codigo]=oc; add++; }
-    else{
-      const alvo=mapCom[oc.codigo];
-      if(!alvo.itensLog) alvo.itensLog={};
-      const ol=oc.itensLog||{};
-      // funde os logs: para cada produto, fica o registro mais recente
-      Object.keys(ol).forEach(pid=>{
-        if(!alvo.itensLog[pid] || (ol[pid].em||0) > (alvo.itensLog[pid].em||0)){
-          alvo.itensLog[pid]=ol[pid];
-        }
-      });
-      // se um aparelho tinha itens sem log (versão antiga), soma por segurança
-      Object.keys(oc.itens||{}).forEach(pid=>{
-        if(!alvo.itensLog[pid]){ alvo.itensLog[pid]={qtd:(alvo.itens[pid]||0)+oc.itens[pid], em:Date.now(), dev:'merge'}; }
-      });
-      // reconstrói os itens a partir do log (qtd 0 = removido)
-      const novoItens={};
-      Object.keys(alvo.itensLog).forEach(pid=>{ const q=alvo.itensLog[pid].qtd; if(q>0) novoItens[pid]=q; });
-      alvo.itens=novoItens;
-    }
+    const k=chaveComanda(oc);
+    if(!mapCom[k]){ db.comandasAbertas.unshift(oc); mapCom[k]=oc; add++; return; }
+    // mesma mesa: funde os itens pelo log (vale a alteração mais recente)
+    const alvo=mapCom[k];
+    if(!alvo.codigo && oc.codigo) alvo.codigo=oc.codigo; // mantém um código
+    if(!alvo.itensLog) alvo.itensLog={};
+    const ol=oc.itensLog||{};
+    Object.keys(ol).forEach(pid=>{
+      if(!alvo.itensLog[pid] || (ol[pid].em||0) > (alvo.itensLog[pid].em||0)){
+        alvo.itensLog[pid]=ol[pid];
+      }
+    });
+    // itens sem log (versão antiga): soma por segurança
+    Object.keys(oc.itens||{}).forEach(pid=>{
+      if(!alvo.itensLog[pid]){ alvo.itensLog[pid]={qtd:(alvo.itens[pid]||0)+oc.itens[pid], em:Date.now(), dev:'merge'}; }
+    });
+    // reconstrói os itens (qtd 0 = removido)
+    const novoItens={};
+    Object.keys(alvo.itensLog).forEach(pid=>{ const q=alvo.itensLog[pid].qtd; if(q>0) novoItens[pid]=q; });
+    alvo.itens=novoItens;
+  });
+  // remapeia itens de produtos duplicados nas comandas (ex.: Coca de dois ids)
+  db.comandasAbertas.forEach(c=>{
+    if(!c.itens) return;
+    const novo={};
+    Object.keys(c.itens).forEach(pid=>{ const real=remapProd[pid]||pid; novo[real]=(novo[real]||0)+c.itens[pid]; });
+    c.itens=novo;
   });
 
   // 7) CONTADOR de códigos: fica o MAIOR dos dois (para não repetir número)
