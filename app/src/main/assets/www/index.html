@@ -165,7 +165,16 @@
   .pdv-prod.tem{outline:3px solid #fff;outline-offset:-3px;background:linear-gradient(#1a2f8a,#101e5c)}
   .pdv-prod-nome{word-break:break-word}
   .pdv-prod-preco{margin-top:4px;font-weight:800;font-size:13px}
-  .pdv-prod-badge{position:absolute;top:2px;right:2px;background:#fff;color:#111;font-size:12px;font-weight:800;border-radius:6px;padding:1px 6px}
+  .pdv-prod-badge{position:absolute;top:2px;right:2px;background:#fff;color:#111;font-size:12px;font-weight:800;border-radius:6px;padding:1px 6px;z-index:2}
+  /* produto COM foto: imagem de fundo centralizada, preço no canto, nome embaixo */
+  .pdv-prod.com-foto{background-size:contain;background-position:center;background-repeat:no-repeat;background-color:#0f1628;justify-content:flex-end;padding:0}
+  .pdv-prod-preco-canto{position:absolute;top:3px;left:3px;background:rgba(0,0,0,.72);color:#fff;font-size:12px;font-weight:800;border-radius:6px;padding:2px 6px;z-index:2}
+  .pdv-prod-nome-baixo{width:100%;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:700;padding:3px 2px;border-radius:0 0 8px 8px;line-height:1.1}
+  /* cadastro: seletor de cor e miniatura da foto */
+  .cor-pick{width:34px;height:34px;border-radius:8px;flex-shrink:0;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.2)}
+  .cor-pick input[type=color]{position:absolute;inset:-4px;width:150%;height:150%;border:none;padding:0;background:none;cursor:pointer}
+  .prod-thumb{width:40px;height:40px;border-radius:8px;flex-shrink:0;background:var(--surface2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:18px;overflow:hidden;cursor:pointer}
+  .prod-thumb img{width:100%;height:100%;object-fit:cover}
   .pdv-pag{display:flex;align-items:center;justify-content:center;gap:12px;flex-shrink:0;padding:4px 0}
   .pdv-pag button{background:var(--accent);color:#fff;border-radius:9px;width:52px;height:34px;font-size:16px;font-weight:800}
   .pdv-pag button:disabled{opacity:.3}
@@ -366,6 +375,7 @@
   <button class="drawer-item" onclick="sair()">🚪 Sair (bloquear)</button>
   <input id="inpImport" type="file" accept=".json,application/json" style="display:none" onchange="importarBackup(event)">
   <input id="inpLogo" type="file" accept="image/*" style="display:none" onchange="trocarLogo(event)">
+  <input id="inpFotoProd" type="file" accept="image/*" style="display:none" onchange="onFotoProduto(event)">
 </aside>
 
 <!-- ============ MODAL TROCAR NOME ============ -->
@@ -660,7 +670,17 @@ const PALETA_SECOES=[
   {bg:'#8b5a2b', fg:'#ffffff'}, // marrom
   {bg:'#64748b', fg:'#ffffff'}  // cinza
 ];
+function contrasteTexto(hex){
+  // retorna preto ou branco conforme o brilho da cor de fundo
+  try{
+    const c=hex.replace('#',''); const r=parseInt(c.substr(0,2),16), g=parseInt(c.substr(2,2),16), b=parseInt(c.substr(4,2),16);
+    const lum=(0.299*r+0.587*g+0.114*b);
+    return lum>160 ? '#111111' : '#ffffff';
+  }catch(e){ return '#ffffff'; }
+}
 function corSecao(id){
+  const s=db.secoes.find(x=>x.id===id);
+  if(s && s.cor){ return {bg:s.cor, fg:contrasteTexto(s.cor)}; }
   const i=db.secoes.findIndex(s=>s.id===id);
   return PALETA_SECOES[(i<0?0:i)%PALETA_SECOES.length];
 }
@@ -1222,14 +1242,18 @@ function renderCadastro(){
       <div style="margin-bottom:14px">
         <div class="list-item" style="background:var(--surface);border-color:var(--accent)">
           ${manual?`<div class="mv"><button onclick="moverSecao('${s.id}',-1)" ${si===0?'disabled':''}>▲</button><button onclick="moverSecao('${s.id}',1)" ${si===secs.length-1?'disabled':''}>▼</button></div>`:''}
+          <label class="cor-pick" style="background:${corSecao(s.id).bg}" title="Cor da seção">
+            <input type="color" value="${s.cor||corSecao(s.id).bg}" oninput="setCorSecao('${s.id}', this.value)">
+          </label>
           <div class="info"><b>📁 ${esc(s.nome)}</b><span>${prods.length} produto(s)</span></div>
-          <button class="btn-del-txt" onclick="delSecao('${s.id}')">🗑️ Excluir seção</button>
+          <button class="btn-del-txt" onclick="delSecao('${s.id}')">🗑️ Excluir</button>
         </div>
         ${prods.map((p,pi)=>`
           <div class="list-item" style="margin-left:14px">
             ${manual?`<div class="mv"><button onclick="moverProduto('${p.id}',-1)" ${pi===0?'disabled':''}>▲</button><button onclick="moverProduto('${p.id}',1)" ${pi===prods.length-1?'disabled':''}>▼</button></div>`:''}
+            <div class="prod-thumb" onclick="escolherFotoProduto('${p.id}')">${p.foto?`<img src="${p.foto}">`:'📷'}</div>
             <div class="info"><b>${esc(p.nome)}</b><span>${brl(p.valor)}</span></div>
-            <button class="btn-del-txt" onclick="delProduto('${p.id}')">🗑️ Excluir</button>
+            <button class="btn-del-txt" onclick="delProduto('${p.id}')">🗑️</button>
           </div>`).join('')}
       </div>`;
   }).join('');
@@ -1271,6 +1295,45 @@ function moverProduto(id,dir){
   const i=db.produtos.indexOf(p), j=db.produtos.indexOf(alvo);
   const t=db.produtos[i]; db.produtos[i]=db.produtos[j]; db.produtos[j]=t;
   save(); renderCadastro(); renderComanda();
+}
+function setCorSecao(id, cor){
+  const s=db.secoes.find(x=>x.id===id); if(!s) return;
+  s.cor=cor; save(); renderCadastro(); renderComanda();
+}
+/* ---- foto do produto (PNG) ---- */
+let _fotoProdId=null;
+function escolherFotoProduto(id){
+  _fotoProdId=id;
+  document.getElementById('inpFotoProd').click();
+}
+function onFotoProduto(ev){
+  const file=ev.target.files && ev.target.files[0];
+  if(!file || !_fotoProdId){ ev.target.value=''; return; }
+  const reader=new FileReader();
+  reader.onload=e=>{
+    // redimensiona para no máximo 256px para não pesar o armazenamento
+    const img=new Image();
+    img.onload=()=>{
+      const max=256;
+      let w=img.width, h=img.height;
+      if(w>h && w>max){ h=h*max/w; w=max; } else if(h>max){ w=w*max/h; h=max; }
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      const dataUrl=cv.toDataURL('image/png');
+      const p=db.produtos.find(x=>x.id===_fotoProdId);
+      if(p){ p.foto=dataUrl; save(); renderCadastro(); renderComanda(); toast('Foto adicionada ✔'); }
+      _fotoProdId=null;
+    };
+    img.onerror=()=>{ toast('Imagem inválida'); _fotoProdId=null; };
+    img.src=e.target.result;
+  };
+  reader.readAsDataURL(file);
+  ev.target.value='';
+}
+async function removerFotoProduto(id){
+  const p=db.produtos.find(x=>x.id===id); if(!p||!p.foto) return;
+  if(!await appConfirm('Remover a foto deste produto?')) return;
+  delete p.foto; save(); renderCadastro(); renderComanda();
 }
 
 /* ============================================================
@@ -1437,6 +1500,15 @@ function renderComanda(){
 
   let grade=pagProds.map(p=>{
     const q=comanda[p.id]||0;
+    if(p.foto){
+      // com foto: imagem centralizada sobre a cor da seção + preço no canto
+      const cs=corSecao(secaoAberta);
+      return `<button class="pdv-prod com-foto ${q>0?'tem':''}" style="background-image:url('${p.foto}');background-color:${cs.bg}" onclick="chg('${p.id}',1)" oncontextmenu="chg('${p.id}',-1);return false" ontouchstart="pdvTouchStart('${p.id}')" ontouchend="pdvTouchEnd()">
+        ${q>0?`<span class="pdv-prod-badge">${q}x</span>`:''}
+        <span class="pdv-prod-preco-canto">${brl(p.valor)}</span>
+        <span class="pdv-prod-nome-baixo">${esc(p.nome)}</span>
+      </button>`;
+    }
     return `<button class="pdv-prod ${q>0?'tem':''}" onclick="chg('${p.id}',1)" oncontextmenu="chg('${p.id}',-1);return false" ontouchstart="pdvTouchStart('${p.id}')" ontouchend="pdvTouchEnd()">
       ${q>0?`<span class="pdv-prod-badge">${q}x</span>`:''}
       <span class="pdv-prod-nome">${esc(p.nome)}</span>
