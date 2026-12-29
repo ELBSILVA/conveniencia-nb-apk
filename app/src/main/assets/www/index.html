@@ -635,6 +635,26 @@ function produtosOrdenados(secaoId){
   if(db.ordemModo==='alfabetica') arr.sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}));
   return arr;
 }
+// cores fixas e bem distintas por seção (seguem a seção, não a posição)
+// sequência: branco, preto, azul, amarelo, vermelho, verde, roxo, laranja, ciano, rosa...
+const PALETA_SECOES=[
+  {bg:'#ffffff', fg:'#111111'}, // branco
+  {bg:'#111111', fg:'#ffffff'}, // preto
+  {bg:'#1e63d6', fg:'#ffffff'}, // azul
+  {bg:'#f5c400', fg:'#111111'}, // amarelo
+  {bg:'#e02424', fg:'#ffffff'}, // vermelho
+  {bg:'#1f9d4d', fg:'#ffffff'}, // verde
+  {bg:'#7c3aed', fg:'#ffffff'}, // roxo
+  {bg:'#ea6a0a', fg:'#ffffff'}, // laranja
+  {bg:'#0ea5a5', fg:'#ffffff'}, // ciano
+  {bg:'#e5559e', fg:'#ffffff'}, // rosa
+  {bg:'#8b5a2b', fg:'#ffffff'}, // marrom
+  {bg:'#64748b', fg:'#ffffff'}  // cinza
+];
+function corSecao(id){
+  const i=db.secoes.findIndex(s=>s.id===id);
+  return PALETA_SECOES[(i<0?0:i)%PALETA_SECOES.length];
+}
 
 // comanda ativa (objeto no db.comandasAbertas)
 function comandaAtiva(){ return db.comandasAbertas.find(c=>c.id===comandaAtivaId) || null; }
@@ -1367,14 +1387,11 @@ function renderComanda(){
   secComProd=[ativaObj, ...secComProd.filter(s=>s.id!==secaoAberta)];
   const prods=produtosOrdenados(secaoAberta);
 
-  // paleta de cores para as seções
-  const cores=['#e8402a','#f2b600','#2e9e4f','#2563eb','#8b5cf6','#e5559e','#0ea5a5','#d97706'];
-
   let lateral=secComProd.map((s,i)=>{
     const nq=qtdSecao(s.id);
-    const cor=cores[i%cores.length];
+    const c=corSecao(s.id);
     const ativa=s.id===secaoAberta;
-    return `<button class="pdv-sec ${ativa?'ativa':''}" style="background:${cor}" onclick="abrirSecao('${s.id}')">
+    return `<button class="pdv-sec ${ativa?'ativa':''}" style="background:${c.bg};color:${c.fg}" onclick="abrirSecao('${s.id}')">
       ${nq>0?`<span class="pdv-sec-badge">${nq}</span>`:''}
       <span class="pdv-sec-nome">${esc(s.nome)}</span>
     </button>`;
