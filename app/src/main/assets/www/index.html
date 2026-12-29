@@ -193,6 +193,8 @@
   .footer .acts{display:flex;gap:8px}
   .footer .acts button{flex:1;padding:14px;border-radius:12px;font-size:15px;font-weight:700;color:#fff}
   .btn-clear{background:var(--surface2);color:var(--muted)}
+  .btn-cupom{background:var(--accent);color:#fff}
+  .btn-cupom:disabled{opacity:.4}
   .btn-fin{background:var(--ok)}
   .btn-fin:disabled{opacity:.4}
 
@@ -362,7 +364,7 @@
     <button onclick="fecharMenu()" class="dclose">✕</button>
   </div>
   <button class="drawer-item" onclick="irPara('cadastro')">➕ Cadastro (seções, produtos, pagamentos)</button>
-  <button class="drawer-item" onclick="irPara('valores')">💲 Editar produtos (nome/preço)</button>
+  <button class="drawer-item" onclick="abrirEditarProdutos()">💲 Editar produtos (nome/preço)</button>
   <button class="drawer-item" onclick="irPara('auditoria')">🗂️ Auditoria (lixeira 30 dias)</button>
   <button class="drawer-item" onclick="exportarBackup()">⬇️ Exportar backup</button>
   <button class="drawer-item" onclick="document.getElementById('inpImport').click()">⬆️ Importar backup</button>
@@ -1032,6 +1034,11 @@ function irPara(tab){
   const cf=document.getElementById('cadastroFooter'); if(cf) cf.classList.toggle('show', tab==='cadastro');
   window.scrollTo(0,0);
 }
+async function abrirEditarProdutos(){
+  fecharMenu();
+  if(!await pedirPin('Para editar produtos:')) return;
+  irPara('valores');
+}
 
 /* ---------- Atualizar valores ---------- */
 function renderValores(){
@@ -1140,7 +1147,7 @@ function restaurarLixo(id){
   toast('Restaurado ✔');
 }
 async function apagarLixoDefinitivo(id){
-  if(!await appConfirm('Apagar este item DEFINITIVAMENTE? Não poderá ser restaurado.')) return;
+  if(!await pedirPin('Para apagar definitivamente:')) return;
   db.lixeira=db.lixeira.filter(x=>x.id!==id);
   save(); renderAuditoria();
   toast('Apagado definitivamente');
@@ -1185,7 +1192,7 @@ function addPagamento(){
 }
 
 async function delSecao(id){
-  if(!await appConfirm('Excluir seção e todos os seus produtos? Vai para a Auditoria (restaurável por 30 dias).')) return;
+  if(!await pedirPin('Para excluir a seção:')) return;
   const sec=db.secoes.find(s=>s.id===id);
   const prods=db.produtos.filter(p=>p.secaoId===id);
   paraLixeira('secao', {secao:sec, produtos:prods}, '📁 Seção "'+(sec?sec.nome:'')+'" ('+prods.length+' produto(s))');
@@ -1194,7 +1201,8 @@ async function delSecao(id){
   save(); renderCadastro(); renderComanda();
   toast('Movido para Auditoria');
 }
-function delProduto(id){
+async function delProduto(id){
+  if(!await pedirPin('Para excluir o produto:')) return;
   const p=db.produtos.find(x=>x.id===id);
   if(p) paraLixeira('produto', {produto:p}, '🛒 Produto "'+p.nome+'" ('+brl(p.valor)+')');
   db.produtos=db.produtos.filter(p=>p.id!==id);
@@ -1202,7 +1210,8 @@ function delProduto(id){
   save(); renderCadastro(); renderComanda();
   toast('Movido para Auditoria');
 }
-function delPagamento(id){
+async function delPagamento(id){
+  if(!await pedirPin('Para excluir o pagamento:')) return;
   const p=db.pagamentos.find(x=>x.id===id);
   if(p) paraLixeira('pagamento', {pagamento:p}, '💳 Pagamento "'+p.nome+'"');
   db.pagamentos=db.pagamentos.filter(p=>p.id!==id);
@@ -1395,7 +1404,7 @@ function voltarComandas(){
 }
 async function excluirComanda(id, ev){
   if(ev) ev.stopPropagation();
-  if(!await appConfirm('Excluir esta comanda/mesa aberta? Vai para a Auditoria (restaurável por 30 dias).')) return;
+  if(!await pedirPin('Para excluir a comanda/mesa:')) return;
   const c=db.comandasAbertas.find(x=>x.id===id);
   if(c) paraLixeira('comanda', {comanda:c}, '🪑 Comanda/Mesa "'+(c.nome||'')+'"');
   db.comandasAbertas=db.comandasAbertas.filter(c=>c.id!==id);
@@ -1598,6 +1607,7 @@ function renderFooter(){
     <div class="tot"><span class="lbl">Total ${ca?'· '+esc(ca.nome):'da comanda'}</span><span class="val">${brl(tot)}</span></div>
     <div class="acts">
       <button class="btn-clear" onclick="limparComanda()">Limpar</button>
+      <button class="btn-cupom" onclick="verCupom()" ${hasItems?'':'disabled'}>🧾 Cupom</button>
       <button class="btn-fin" onclick="abrirModal()" ${hasItems?'':'disabled'}>Finalizar</button>
     </div>`;
   // footer aparece só DENTRO de uma comanda ativa
@@ -1616,16 +1626,77 @@ function renderFooter(){
     cv.style.cssText='';
   }
   const ri=document.getElementById('inpResp');
-  if(ri) ri.oninput=e=>{ window._resp=e.target.value; const c=comandaAtiva(); if(c){ c.nome=e.target.value; save(); } };
+  if(ri){
+    ri.oninput=e=>{ window._resp=e.target.value; const c=comandaAtiva(); if(c){ c.nome=e.target.value; save(); } };
+    // enquanto digita o nome, esconde a grade do PDV (evita layout amontoado com o teclado)
+    ri.onfocus=()=>{ const w=document.querySelector('.pdv-wrap'); if(w) w.style.visibility='hidden'; };
+    ri.onblur=()=>{ const w=document.querySelector('.pdv-wrap'); if(w) w.style.visibility='visible'; };
+  }
+}
+
+// ---------- Cupom da comanda atual (ver + enviar por WhatsApp) ----------
+function verCupom(){
+  const itensIds=Object.keys(comanda);
+  if(!itensIds.length) return toast('Nenhum item na comanda');
+  const ca=comandaAtiva();
+  const nome = ca ? ca.nome : (window._resp||'Comanda');
+  let total=0;
+  const linhas=itensIds.map(id=>{
+    const p=db.produtos.find(x=>x.id===id); if(!p) return null;
+    const q=comanda[id]; const sub=p.valor*q; total+=sub;
+    return {nome:p.nome, q, valor:p.valor, sub};
+  }).filter(Boolean);
+
+  // HTML do cupom (mostra na tela)
+  const corpo=`
+    <style>
+      #pdfBody h1{font-size:20px;margin:0 0 2px;color:#111;text-align:center}
+      #pdfBody .sub{color:#666;font-size:13px;margin-bottom:14px;text-align:center}
+      #pdfBody table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:14px}
+      #pdfBody td,#pdfBody th{padding:6px 4px;border-bottom:1px dashed #ccc;color:#111}
+      #pdfBody th{text-align:left;border-bottom:1px solid #333}
+      #pdfBody .r{text-align:right}
+      #pdfBody .tot{font-size:20px;font-weight:bold;text-align:right;margin-top:6px;color:#111}
+    </style>
+    <h1>${esc(nomeApp())}</h1>
+    <div class="sub">Cupom — ${esc(nome)} &nbsp;•&nbsp; ${new Date().toLocaleString('pt-BR')}</div>
+    <table>
+      <tr><th>Qtd</th><th>Item</th><th class="r">Unit.</th><th class="r">Subtotal</th></tr>
+      ${linhas.map(l=>`<tr><td>${l.q}x</td><td>${esc(l.nome)}</td><td class="r">${brl(l.valor)}</td><td class="r">${brl(l.sub)}</td></tr>`).join('')}
+    </table>
+    <div class="tot">TOTAL: ${brl(total)}</div>`;
+  document.getElementById('pdfBody').innerHTML=corpo;
+  document.getElementById('pdfScreen').classList.add('show');
+  document.getElementById('pdfScreen').scrollTop=0;
+
+  // texto para WhatsApp
+  let txt=`*${nomeApp()}*\nCupom — ${nome}\n${new Date().toLocaleString('pt-BR')}\n\n`;
+  txt+=linhas.map(l=>`${l.q}x ${l.nome} — ${brl(l.sub)}`).join('\n');
+  txt+=`\n\n*TOTAL: ${brl(total)}*`;
+  window.__relatorioTxt=txt;
+  window.__relatorioTitulo='Cupom — '+nome;
+}
+
+// pede o PIN/senha antes de uma ação sensível (limpar, excluir, editar)
+async function pedirPin(msg){
+  const auth=getAuth();
+  if(!auth) return true; // sem acesso cadastrado, libera
+  const ehPin=auth.modo==='pin';
+  const v=await appPrompt(ehPin?'🔢 Digite o PIN':'🔒 Digite a senha', msg||'Confirme para continuar:');
+  if(v===null) return false; // cancelou
+  const ok = ehPin ? (await hashStr('pin:'+String(v).trim())===auth.hash) : (await hashStr(v)===auth.hash);
+  if(!ok){ toast(ehPin?'PIN incorreto':'Senha incorreta'); return false; }
+  return true;
 }
 
 async function limparComanda(){
   if(!Object.keys(comanda).length) return;
-  if(!await appConfirm('Limpar os itens desta comanda?')) return;
+  if(!await pedirPin('Para limpar os itens:')) return;
   comanda={};
   const c=comandaAtiva(); if(c){ c.itens={}; save(); }
   secaoAberta=null;
   renderComanda();
+  toast('Comanda limpa');
 }
 
 /* ============================================================
@@ -1950,7 +2021,7 @@ function renderHistorico(){
 }
 function toggleItens(id){ document.getElementById('it-'+id).classList.toggle('show'); }
 async function delHist(id){
-  if(!await appConfirm('Excluir esta venda do histórico? Vai para a Auditoria (restaurável por 30 dias).')) return;
+  if(!await pedirPin('Para excluir a venda:')) return;
   const c=db.historico.find(x=>x.id===id);
   if(c){
     const d=new Date(c.data);
