@@ -368,7 +368,8 @@
   <button class="drawer-item" onclick="irPara('auditoria')">🗂️ Auditoria (lixeira 30 dias)</button>
   <button class="drawer-item" onclick="exportarBackup()">⬇️ Exportar backup</button>
   <button class="drawer-item" onclick="document.getElementById('inpImport').click()">⬆️ Importar backup</button>
-  <button class="drawer-item" onclick="relatorioPDF()">📄 Relatório em PDF</button>
+  <button class="drawer-item" onclick="relatorioPDF()">📄 Relatório (dia/tudo)</button>
+  <button class="drawer-item" onclick="abrirRelatorioPeriodo()">📆 Relatório por período</button>
   <button class="drawer-item" onclick="trocarSenha()">🔒 Trocar senha / PIN</button>
   <button class="drawer-item" onclick="consultarPreco()">🔎 Consultar preço</button>
   <button class="drawer-item" onclick="trocarNome()">✏️ Trocar nome do app</button>
@@ -405,6 +406,20 @@
     <div id="precoResultado" style="max-height:50vh;overflow-y:auto;margin-bottom:12px"></div>
     <div class="mbtns">
       <button class="btn-ok" onclick="fecharPreco()">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL RELATÓRIO POR PERÍODO ============ -->
+<div class="overlay" id="periodoOverlay">
+  <div class="modal">
+    <h3>📆 Relatório por período</h3>
+    <p class="hint" style="margin-bottom:10px">Escolha o início e o fim (data e hora).</p>
+    <div class="field"><label>De</label><input id="perIni" type="datetime-local"></div>
+    <div class="field"><label>Até</label><input id="perFim" type="datetime-local"></div>
+    <div class="mbtns">
+      <button class="btn-cancel" onclick="fecharPeriodo()">Cancelar</button>
+      <button class="btn-ok" onclick="gerarRelatorioPeriodo()">Gerar</button>
     </div>
   </div>
 </div>
@@ -627,6 +642,7 @@ if(db.caixaAtual===undefined) db.caixaAtual=null;
 if(!db.comandasAbertas) db.comandasAbertas=[];
 if(!db.ordemModo) db.ordemModo='alfabetica'; // 'alfabetica' | 'personalizada'
 if(db.contador===undefined) db.contador=0;   // código sequencial de comandas/vendas
+if(!db.sangrias) db.sangrias=[];             // retiradas de dinheiro (sem caixa manual)
 function proximoCodigo(){
   db.contador=(db.contador||0)+1;
   return String(db.contador).padStart(4,'0'); // 0001, 0002...
@@ -1817,7 +1833,6 @@ function confirmarPagamento(){
     const p=db.produtos.find(x=>x.id===id);
     return {nome:p.nome, valor:p.valor, qtd:comanda[id], subtotal:p.valor*comanda[id]};
   });
-  const cxAberto=caixaAberto();
   const caAtual=comandaAtiva();
   db.historico.unshift({
     id:uid(), data:new Date().toISOString(),
@@ -1826,8 +1841,7 @@ function confirmarPagamento(){
     pagamento:pag.nome, pagTipo:pag.tipo, notaNome,
     recebido, troco, itens,
     pessoas: numPessoas>1 ? numPessoas : null,
-    porPessoa: numPessoas>1 ? tot/numPessoas : null,
-    caixaId: cxAberto ? cxAberto.id : null
+    porPessoa: numPessoas>1 ? tot/numPessoas : null
   });
   // remove a comanda da lista de abertas (foi paga)
   if(comandaAtivaId){ db.comandasAbertas=db.comandasAbertas.filter(c=>c.id!==comandaAtivaId); }
@@ -1844,84 +1858,17 @@ function confirmarPagamento(){
 /* ============================================================
    CAIXA (abrir / fechar / sangria / reforço)
    ============================================================ */
-function caixaAberto(){
-  return db.caixaAtual ? db.caixas.find(c=>c.id===db.caixaAtual && !c.fechamento) : null;
-}
-
-async function abrirCaixa(){
-  const v=await appPrompt('🟢 Abrir caixa','Dinheiro já no caixa (fundo de troco), em R$:', '0');
-  if(v===null) return;
-  const fundo=parseFloat(String(v).replace(',','.'))||0;
-  if(fundo<0) return toast('Valor inválido');
-  const cx={id:uid(), abertura:new Date().toISOString(), fechamento:null, fundo:fundo, movimentos:[]};
-  db.caixas.unshift(cx);
-  db.caixaAtual=cx.id;
-  save(); renderHistorico();
-  toast('Caixa aberto');
-}
-
-async function fecharCaixa(){
-  const cx=caixaAberto();
-  if(!cx) return;
-  const r=resumoCaixa(cx);
-  const msg='Fechar o caixa?\n\n'
-    +'Fundo de troco: '+brl(cx.fundo)+'\n'
-    +'Vendas em dinheiro: '+brl(r.dinheiro)+'\n'
-    +'Reforços: '+brl(r.reforcos)+'\n'
-    +'Sangrias: -'+brl(r.sangrias)+'\n'
-    +'= Dinheiro esperado: '+brl(r.esperadoDinheiro)+'\n\n'
-    +'Vendas (todas as formas): '+brl(r.totalVendas);
-  if(!await appConfirm(msg)) return;
-  cx.fechamento=new Date().toISOString();
-  cx.resumo=r;
-  db.caixaAtual=null;
-  save(); renderHistorico();
-  toast('Caixa fechado');
-}
-
+// Sangria (retirada de dinheiro) — registrada no dia comercial, sem caixa manual
 async function sangria(){
-  const cx=caixaAberto();
-  if(!cx) return toast('Abra o caixa primeiro');
   const v=await appPrompt('🔺 Sangria (retirada)','Valor em R$:', '');
   if(v===null) return;
   const val=parseFloat(String(v).replace(',','.'))||0;
   if(val<=0) return toast('Valor inválido');
   const motivo=(await appPrompt('Motivo da sangria','Opcional:',''))||'';
-  cx.movimentos.push({tipo:'sangria', valor:val, motivo, data:new Date().toISOString()});
+  if(!db.sangrias) db.sangrias=[];
+  db.sangrias.unshift({id:uid(), valor:val, motivo, data:new Date().toISOString()});
   save(); renderHistorico();
   toast('Sangria registrada');
-}
-
-async function reforco(){
-  const cx=caixaAberto();
-  if(!cx) return toast('Abra o caixa primeiro');
-  const v=await appPrompt('🔻 Reforço (entrada)','Valor em R$:', '');
-  if(v===null) return;
-  const val=parseFloat(String(v).replace(',','.'))||0;
-  if(val<=0) return toast('Valor inválido');
-  const motivo=(await appPrompt('Motivo do reforço','Opcional:',''))||'';
-  cx.movimentos.push({tipo:'reforco', valor:val, motivo, data:new Date().toISOString()});
-  save(); renderHistorico();
-  toast('Reforço registrado');
-}
-
-function resumoCaixa(cx){
-  // comandas pertencentes a este caixa
-  const comandas=db.historico.filter(h=>h.caixaId===cx.id);
-  let dinheiro=0, totalVendas=0;
-  const porForma={};
-  comandas.forEach(c=>{
-    totalVendas+=c.total;
-    porForma[c.pagamento]=(porForma[c.pagamento]||0)+c.total;
-    if(c.pagTipo==='dinheiro') dinheiro+=c.total;
-  });
-  let sangrias=0, reforcos=0;
-  (cx.movimentos||[]).forEach(m=>{
-    if(m.tipo==='sangria') sangrias+=m.valor;
-    if(m.tipo==='reforco') reforcos+=m.valor;
-  });
-  const esperadoDinheiro = cx.fundo + dinheiro + reforcos - sangrias;
-  return {dinheiro, totalVendas, porForma, sangrias, reforcos, esperadoDinheiro, qtd:comandas.length};
 }
 
 function fmtDataHora(iso){
@@ -1931,41 +1878,33 @@ function fmtDataHora(iso){
 
 function renderCaixa(){
   const box=document.getElementById('caixaBox');
-  const cx=caixaAberto();
-  if(cx){
-    const r=resumoCaixa(cx);
-    box.className='caixa-box aberto';
-    box.innerHTML=`
-      <div class="cstatus"><span class="cdot"></span>Caixa ABERTO</div>
-      <div class="cinfo">
-        Aberto em <b>${fmtDataHora(cx.abertura)}</b><br>
-        Fundo de troco: <b>${brl(cx.fundo)}</b> &nbsp;•&nbsp; Vendas: <b>${brl(r.totalVendas)}</b> (${r.qtd})<br>
-        Dinheiro em caixa (esperado): <b>${brl(r.esperadoDinheiro)}</b>
-        ${r.sangrias>0?`<br>Sangrias: <b>-${brl(r.sangrias)}</b>`:''}
-        ${r.reforcos>0?`<br>Reforços: <b>${brl(r.reforcos)}</b>`:''}
-      </div>
-      <div style="display:flex;gap:8px;margin-bottom:8px">
-        <button class="btn-add" style="background:var(--danger)" onclick="sangria()">− Sangria</button>
-        <button class="btn-add" style="background:var(--accent2)" onclick="reforco()">+ Reforço</button>
-      </div>
-      <button class="btn-fechar" onclick="fecharCaixa()">Fechar caixa</button>`;
-  }else{
-    box.className='caixa-box fechado';
-    const ultimo=db.caixas.find(c=>c.fechamento);
-    box.innerHTML=`
-      <div class="cstatus"><span class="cdot"></span>Caixa FECHADO</div>
-      <div class="cinfo">
-        ${ultimo?`Último fechamento: <b>${fmtDataHora(ultimo.fechamento)}</b>`:'Nenhum caixa aberto ainda.'}
-      </div>
-      <button class="btn-abrir" onclick="abrirCaixa()">Abrir caixa</button>`;
-  }
+  if(!box) return;
+  // dia comercial atual (vira às 6h) + sangrias do dia
+  const dia = histData || hojeISO();
+  const diaTxt = new Date(dia+'T12:00').toLocaleDateString('pt-BR');
+  const vendasDia = db.historico.filter(c=>dataLocalISO(c.data)===dia);
+  const totalDia = vendasDia.reduce((a,c)=>a+c.total,0);
+  const dinheiroDia = vendasDia.filter(c=>c.pagTipo==='dinheiro').reduce((a,c)=>a+c.total,0);
+  const sangriasDia = (db.sangrias||[]).filter(s=>dataLocalISO(s.data)===dia);
+  const totalSangria = sangriasDia.reduce((a,s)=>a+s.valor,0);
+  box.className='caixa-box aberto';
+  box.innerHTML=`
+    <div class="cstatus"><span class="cdot"></span>Dia comercial: ${diaTxt} <span style="opacity:.7;font-weight:600">(vira às 6h)</span></div>
+    <div class="cinfo">
+      Vendas do dia: <b>${brl(totalDia)}</b> (${vendasDia.length})<br>
+      Em dinheiro: <b>${brl(dinheiroDia)}</b>
+      ${totalSangria>0?`<br>Sangrias: <b>-${brl(totalSangria)}</b> &nbsp;•&nbsp; Dinheiro esperado: <b>${brl(dinheiroDia-totalSangria)}</b>`:''}
+    </div>
+    <button class="btn-add" style="background:var(--danger)" onclick="sangria()">− Registrar sangria (retirada)</button>`;
 }
 
 let histData = '__init__';   // '__init__' = ainda não aberto; 'YYYY-MM-DD' = dia filtrado; null = tudo
 
+// Dia COMERCIAL: o dia vira às 6h. Vendas até 05h59 contam no dia anterior.
+const HORA_VIRADA=6;
 function dataLocalISO(d){
-  // data local no formato YYYY-MM-DD (sem fuso UTC)
   const dt=new Date(d);
+  dt.setHours(dt.getHours()-HORA_VIRADA); // desloca 6h para trás
   return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
 }
 function hojeISO(){ return dataLocalISO(new Date()); }
@@ -2218,6 +2157,79 @@ function relatorioPDF(){
 function fecharPDF(){
   document.getElementById('pdfScreen').classList.remove('show');
 }
+
+/* ---------- Relatório por período (data/hora inicial e final) ---------- */
+function abrirRelatorioPeriodo(){
+  fecharMenu();
+  // preenche padrão: hoje 06:00 até agora
+  const agora=new Date();
+  const ini=new Date(); ini.setHours(6,0,0,0);
+  if(agora<ini) ini.setDate(ini.getDate()-1); // antes das 6h, começa ontem 6h
+  const fmt=d=>{ const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes()); };
+  document.getElementById('perIni').value=fmt(ini);
+  document.getElementById('perFim').value=fmt(agora);
+  document.getElementById('periodoOverlay').classList.add('show');
+}
+function fecharPeriodo(){ document.getElementById('periodoOverlay').classList.remove('show'); }
+function gerarRelatorioPeriodo(){
+  const vi=document.getElementById('perIni').value;
+  const vf=document.getElementById('perFim').value;
+  if(!vi||!vf) return toast('Informe início e fim');
+  const ini=new Date(vi), fim=new Date(vf);
+  if(fim<ini) return toast('O fim deve ser depois do início');
+  fecharPeriodo();
+  const h=db.historico.filter(c=>{ const d=new Date(c.data); return d>=ini && d<=fim; });
+
+  const porForma={}; let total=0;
+  h.forEach(c=>{ porForma[c.pagamento]=(porForma[c.pagamento]||0)+c.total; total+=c.total; });
+  // produtos vendidos (somados) no período
+  const prodVend={};
+  h.forEach(c=>c.itens.forEach(i=>{ if(!prodVend[i.nome]) prodVend[i.nome]={q:0,v:0}; prodVend[i.nome].q+=i.qtd; prodVend[i.nome].v+=i.subtotal; }));
+  // sangrias no período
+  const sang=(db.sangrias||[]).filter(s=>{ const d=new Date(s.data); return d>=ini && d<=fim; });
+  const totalSang=sang.reduce((a,s)=>a+s.valor,0);
+
+  const fmtDH=d=>d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  const formasHtml=Object.keys(porForma).map(f=>`<tr><td>${esc(f)}</td><td class="r">${brl(porForma[f])}</td></tr>`).join('')||'<tr><td colspan="2">—</td></tr>';
+  const prodHtml=Object.keys(prodVend).sort((a,b)=>prodVend[b].q-prodVend[a].q).map(n=>`<tr><td>${esc(n)}</td><td class="r">${prodVend[n].q}</td><td class="r">${brl(prodVend[n].v)}</td></tr>`).join('')||'<tr><td colspan="3">—</td></tr>';
+  const vendasHtml=h.map(c=>{const d=new Date(c.data);return `<tr><td>${c.codigo?'#'+c.codigo:''}</td><td>${fmtDH(d)}</td><td>${esc(c.responsavel||'-')}</td><td>${esc(c.pagamento)}</td><td class="r">${brl(c.total)}</td></tr>`;}).join('')||'<tr><td colspan="5">Nenhuma venda no período.</td></tr>';
+
+  const corpo=`
+    <style>
+      #pdfBody h1{font-size:20px;margin:0 0 4px;color:#111;text-align:center}
+      #pdfBody .sub{color:#666;font-size:13px;margin-bottom:14px;text-align:center}
+      #pdfBody table{width:100%;border-collapse:collapse;margin-bottom:16px;font-size:13px}
+      #pdfBody td,#pdfBody th{border:1px solid #ddd;padding:6px;color:#111}
+      #pdfBody th{background:#f3f3f3;text-align:left}
+      #pdfBody .r{text-align:right}
+      #pdfBody h3{font-size:15px;color:#111;margin:4px 0 6px}
+      #pdfBody .resumo{background:#faf5ef;border:1px solid #f0c89a;border-radius:8px;padding:12px;margin-bottom:16px;color:#111}
+      #pdfBody .tot{font-size:18px;font-weight:bold;text-align:right;color:#111}
+    </style>
+    <h1>${esc(nomeApp())}</h1>
+    <div class="sub">Relatório de ${fmtDH(ini)} até ${fmtDH(fim)}</div>
+    <div class="resumo"><b>Vendas:</b> ${h.length} &nbsp;•&nbsp; <b>Total:</b> ${brl(total)}${totalSang>0?` &nbsp;•&nbsp; <b>Sangrias:</b> -${brl(totalSang)}`:''}</div>
+    <h3>Por forma de pagamento</h3>
+    <table><tr><th>Forma</th><th class="r">Total</th></tr>${formasHtml}</table>
+    <h3>Produtos vendidos</h3>
+    <table><tr><th>Produto</th><th class="r">Qtd</th><th class="r">Total</th></tr>${prodHtml}</table>
+    <h3>Vendas</h3>
+    <table><tr><th>Nº</th><th>Data/Hora</th><th>Nome</th><th>Pgto</th><th class="r">Valor</th></tr>${vendasHtml}</table>
+    <div class="tot">TOTAL: ${brl(total)}</div>`;
+  document.getElementById('pdfBody').innerHTML=corpo;
+  document.getElementById('pdfScreen').classList.add('show');
+  document.getElementById('pdfScreen').scrollTop=0;
+
+  // texto p/ WhatsApp
+  let txt=`*${nomeApp()}*\nRelatório ${fmtDH(ini)} até ${fmtDH(fim)}\n\n*Vendas:* ${h.length}\n*Total:* ${brl(total)}`;
+  if(totalSang>0) txt+=`\n*Sangrias:* -${brl(totalSang)}`;
+  txt+=`\n\n*Por pagamento:*\n`+ (Object.keys(porForma).map(f=>`• ${f}: ${brl(porForma[f])}`).join('\n')||'—');
+  txt+=`\n\n*Produtos:*\n`+ (Object.keys(prodVend).sort((a,b)=>prodVend[b].q-prodVend[a].q).map(n=>`• ${prodVend[n].q}x ${n} — ${brl(prodVend[n].v)}`).join('\n')||'—');
+  txt+=`\n\n*TOTAL: ${brl(total)}*`;
+  window.__relatorioTxt=txt;
+  window.__relatorioTitulo='Relatório '+fmtDH(ini)+' a '+fmtDH(fim);
+}
+
 async function compartilharRelatorio(){
   const texto = window.__relatorioTxt || '';
   if(!texto) return toast('Gere o relatório primeiro');
