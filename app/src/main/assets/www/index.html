@@ -198,6 +198,13 @@
   .list-item .info span{font-size:12px;color:var(--muted)}
   .list-item .del{background:none;color:var(--danger);font-size:20px;padding:4px 8px}
   .btn-del-txt{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid var(--danger);border-radius:9px;padding:8px 10px;font-size:12px;font-weight:700;white-space:nowrap;flex-shrink:0}
+  .audit-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .audit-info{flex:1;min-width:0}
+  .audit-info b{display:block;font-size:14px}
+  .audit-info span{font-size:11px;color:var(--muted)}
+  .audit-acts{display:flex;gap:6px;flex-shrink:0}
+  .audit-rest{background:var(--ok);color:#fff;border-radius:9px;padding:9px 11px;font-size:12px;font-weight:700;white-space:nowrap}
+  .audit-del{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid var(--danger);border-radius:9px;padding:9px 11px;font-size:14px}
   .ordem-sel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
   .ordem-sel button{background:var(--surface2);color:var(--muted);border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13px;font-weight:700}
   .ordem-sel button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
@@ -302,6 +309,9 @@
   /* ---------- Tela de login ---------- */
   .lock{position:fixed;inset:0;background:var(--bg);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px}
   .lock-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:24px;width:100%;max-width:360px}
+  .tipo-acesso{display:flex;gap:8px;margin-bottom:14px}
+  .tipo-acesso button{flex:1;background:var(--surface2);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:14px;font-weight:700}
+  .tipo-acesso button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
   .lock-logo{width:88px;height:74px;background:#fff !important;border-radius:14px;padding:8px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
   .lock-logo img{width:100%;height:100%;object-fit:contain}
   .lock-card h2{text-align:center;margin:0 0 4px;font-size:20px}
@@ -335,10 +345,11 @@
   </div>
   <button class="drawer-item" onclick="irPara('cadastro')">➕ Cadastro (seções, produtos, pagamentos)</button>
   <button class="drawer-item" onclick="irPara('valores')">💲 Editar produtos (nome/preço)</button>
+  <button class="drawer-item" onclick="irPara('auditoria')">🗂️ Auditoria (lixeira 30 dias)</button>
   <button class="drawer-item" onclick="exportarBackup()">⬇️ Exportar backup</button>
   <button class="drawer-item" onclick="document.getElementById('inpImport').click()">⬆️ Importar backup</button>
   <button class="drawer-item" onclick="relatorioPDF()">📄 Relatório em PDF</button>
-  <button class="drawer-item" onclick="trocarSenha()">🔒 Trocar senha</button>
+  <button class="drawer-item" onclick="trocarSenha()">🔒 Trocar senha / PIN</button>
   <button class="drawer-item" onclick="consultarPreco()">🔎 Consultar preço</button>
   <button class="drawer-item" onclick="trocarNome()">✏️ Trocar nome do app</button>
   <button class="drawer-item" onclick="document.getElementById('inpLogo').click()">🖼️ Trocar logo</button>
@@ -457,6 +468,16 @@
     </div>
   </section>
 
+  <!-- ================= AUDITORIA / LIXEIRA ================= -->
+  <section id="auditoriaView" class="view">
+    <div class="block">
+      <h3>🗂️ Auditoria (itens apagados)</h3>
+      <div class="hint" style="margin-top:0;margin-bottom:10px">Tudo que você apaga fica aqui por 30 dias. Você pode <b>restaurar</b> ou <b>apagar definitivo</b>.</div>
+      <div id="listAuditoria"></div>
+    </div>
+    <div style="height:70px"></div>
+  </section>
+
   <!-- ================= HISTÓRICO ================= -->
   <section id="historicoView" class="view">
     <div id="caixaBox" class="caixa-box"></div>
@@ -535,9 +556,16 @@
     <div id="lockNome" style="text-align:center;font-weight:800;font-size:16px;color:var(--accent);margin-bottom:6px">Conveniência NB</div>
     <h2 id="lockTitle">Entrar</h2>
     <p class="lock-sub" id="lockSub">Digite seu login e senha</p>
-    <div class="field"><label>Login</label><input id="lkUser" autocomplete="off" placeholder="Usuário"></div>
-    <div class="field"><label>Senha</label><input id="lkPass" type="password" placeholder="Senha"></div>
+    <!-- escolha do tipo (só no cadastro) -->
+    <div class="tipo-acesso" id="tipoAcesso" style="display:none">
+      <button type="button" id="tipoSenhaBtn" class="on" onclick="setTipoAcesso('senha')">🔑 Senha</button>
+      <button type="button" id="tipoPinBtn" onclick="setTipoAcesso('pin')">🔢 PIN</button>
+    </div>
+    <div class="field" id="lkUserField"><label>Login</label><input id="lkUser" autocomplete="off" placeholder="Usuário"></div>
+    <div class="field" id="lkPassField"><label>Senha</label><input id="lkPass" type="password" placeholder="Senha"></div>
     <div class="field" id="lkPass2Field" style="display:none"><label>Confirmar senha</label><input id="lkPass2" type="password" placeholder="Repita a senha"></div>
+    <div class="field" id="lkPinField" style="display:none"><label>PIN</label><input id="lkPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="4 a 6 dígitos"></div>
+    <div class="field" id="lkPin2Field" style="display:none"><label>Confirmar PIN</label><input id="lkPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Repita o PIN"></div>
     <button class="btn-add" id="lkBtn" onclick="lockSubmit()">Entrar</button>
     <div class="lock-err" id="lkErr"></div>
   </div>
@@ -574,6 +602,23 @@ if(!db.caixas) db.caixas=[];
 if(db.caixaAtual===undefined) db.caixaAtual=null;
 if(!db.comandasAbertas) db.comandasAbertas=[];
 if(!db.ordemModo) db.ordemModo='alfabetica'; // 'alfabetica' | 'personalizada'
+if(!db.lixeira) db.lixeira=[];           // itens apagados (auditoria) por 30 dias
+if(!db.backups) db.backups=[];           // backups automáticos locais
+
+/* ---------- Lixeira / Auditoria (restaurar em até 30 dias) ---------- */
+const LIXO_DIAS=30;
+function limparLixeiraAntiga(){
+  const limite=Date.now()-LIXO_DIAS*24*60*60*1000;
+  const antes=db.lixeira.length;
+  db.lixeira=db.lixeira.filter(x=>x.apagadoEm>=limite);
+  if(db.lixeira.length!==antes) save();
+}
+function paraLixeira(tipo, dados, descricao){
+  db.lixeira.unshift({
+    id:uid(), tipo, dados, descricao,
+    apagadoEm:Date.now()
+  });
+}
 // adiciona "Nota (fiado)" para quem já usava o app e ainda não tem
 if(db.pagamentos && !db.pagamentos.some(p=>p.tipo==='nota')){
   db.pagamentos.push({id:'p_nota', nome:'Nota (fiado)', tipo:'nota'}); save();
@@ -597,7 +642,34 @@ function salvarComandaAtiva(){
   const c=comandaAtiva();
   if(c){ c.itens=comanda; c.nome=window._resp||c.nome; save(); }
 }
-function save(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+function save(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); window.__dbChanged=true; }
+
+/* ---------- Backup automático a cada 10 min (só se houve mudança) ---------- */
+const AUTO_BKP_KEY='conveniencia_nb_autobkp_v1';
+const MAX_AUTO_BKP=12; // guarda os últimos 12 backups automáticos
+function backupAutomatico(){
+  if(!window.__dbChanged) return;          // nada mudou → não faz
+  window.__dbChanged=false;
+  try{
+    const lista=JSON.parse(localStorage.getItem(AUTO_BKP_KEY)||'[]');
+    // não duplica se o conteúdo for idêntico ao último
+    const snap=JSON.stringify(db);
+    if(lista.length && lista[0].dados===snap) return;
+    lista.unshift({ em:Date.now(), dados:snap });
+    while(lista.length>MAX_AUTO_BKP) lista.pop();
+    localStorage.setItem(AUTO_BKP_KEY, JSON.stringify(lista));
+  }catch(e){ /* ignora */ }
+}
+function restaurarBackupAuto(em){
+  try{
+    const lista=JSON.parse(localStorage.getItem(AUTO_BKP_KEY)||'[]');
+    const b=lista.find(x=>x.em===em); if(!b) return;
+    const novo=JSON.parse(b.dados);
+    db=novo; save();
+    renderComanda(); toast('Backup restaurado ✔');
+    renderAuditoria();
+  }catch(e){ toast('Erro ao restaurar'); }
+}
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function brl(v){ return 'R$ ' + Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 
@@ -673,48 +745,97 @@ async function hashStr(txt){
 function getAuth(){ try{ return JSON.parse(localStorage.getItem(AUTH_KEY)); }catch(e){ return null; } }
 function setAuth(a){ localStorage.setItem(AUTH_KEY, JSON.stringify(a)); }
 
-let lockMode='login'; // 'login' | 'cadastro'
+let lockMode='login';   // 'login' | 'cadastro'
+let tipoAcesso='senha'; // 'senha' | 'pin'
+
+function setTipoAcesso(t){
+  tipoAcesso=t;
+  document.getElementById('tipoSenhaBtn').classList.toggle('on',t==='senha');
+  document.getElementById('tipoPinBtn').classList.toggle('on',t==='pin');
+  const senha=(t==='senha');
+  document.getElementById('lkUserField').style.display = senha?'block':'none';
+  document.getElementById('lkPassField').style.display = senha?'block':'none';
+  document.getElementById('lkPass2Field').style.display = (senha&&lockMode==='cadastro')?'block':'none';
+  document.getElementById('lkPinField').style.display = senha?'none':'block';
+  document.getElementById('lkPin2Field').style.display = (!senha&&lockMode==='cadastro')?'block':'none';
+}
 
 function initLock(){
   const auth=getAuth();
   const lock=document.getElementById('lockScreen');
   if(!auth){
-    // primeira vez -> cadastrar
+    // primeira vez -> cadastrar (pode escolher Senha ou PIN)
     lockMode='cadastro';
     document.getElementById('lockTitle').textContent='Criar acesso';
-    document.getElementById('lockSub').textContent='Cadastre um login e senha (primeira vez)';
-    document.getElementById('lkPass2Field').style.display='block';
+    document.getElementById('lockSub').textContent='Escolha como quer entrar (primeira vez)';
+    document.getElementById('tipoAcesso').style.display='flex';
     document.getElementById('lkBtn').textContent='Cadastrar';
+    setTipoAcesso('senha');
   }else{
     lockMode='login';
-    document.getElementById('lockTitle').textContent='Entrar';
-    document.getElementById('lockSub').textContent='Digite seu login e senha';
-    document.getElementById('lkPass2Field').style.display='none';
+    document.getElementById('tipoAcesso').style.display='none';
     document.getElementById('lkBtn').textContent='Entrar';
+    if(auth.modo==='pin'){
+      tipoAcesso='pin';
+      document.getElementById('lockTitle').textContent='Entrar';
+      document.getElementById('lockSub').textContent='Digite seu PIN';
+      document.getElementById('lkUserField').style.display='none';
+      document.getElementById('lkPassField').style.display='none';
+      document.getElementById('lkPass2Field').style.display='none';
+      document.getElementById('lkPinField').style.display='block';
+      document.getElementById('lkPin2Field').style.display='none';
+    }else{
+      tipoAcesso='senha';
+      document.getElementById('lockTitle').textContent='Entrar';
+      document.getElementById('lockSub').textContent='Digite seu login e senha';
+      document.getElementById('lkUserField').style.display='block';
+      document.getElementById('lkPassField').style.display='block';
+      document.getElementById('lkPass2Field').style.display='none';
+      document.getElementById('lkPinField').style.display='none';
+      document.getElementById('lkPin2Field').style.display='none';
+      document.getElementById('lkUser').value=auth.user||'';
+    }
   }
-  if(auth) document.getElementById('lkUser').value=auth.user||'';
   lock.style.display='flex';
 }
 
 async function lockSubmit(){
-  const user=document.getElementById('lkUser').value.trim();
-  const pass=document.getElementById('lkPass').value;
   const err=document.getElementById('lkErr');
   err.textContent='';
-  if(!user||!pass){ err.textContent='Preencha login e senha'; return; }
 
   if(lockMode==='cadastro'){
-    const pass2=document.getElementById('lkPass2').value;
-    if(pass.length<4){ err.textContent='A senha deve ter ao menos 4 caracteres'; return; }
-    if(pass!==pass2){ err.textContent='As senhas não conferem'; return; }
-    const h=await hashStr(pass);
-    setAuth({user, hash:h});
+    if(tipoAcesso==='pin'){
+      const pin=document.getElementById('lkPin').value.trim();
+      const pin2=document.getElementById('lkPin2').value.trim();
+      if(!/^[0-9]{4,6}$/.test(pin)){ err.textContent='O PIN deve ter de 4 a 6 números'; return; }
+      if(pin!==pin2){ err.textContent='Os PINs não conferem'; return; }
+      setAuth({modo:'pin', hash:await hashStr('pin:'+pin)});
+      desbloquear(); toast('Acesso por PIN criado');
+    }else{
+      const user=document.getElementById('lkUser').value.trim();
+      const pass=document.getElementById('lkPass').value;
+      const pass2=document.getElementById('lkPass2').value;
+      if(!user||!pass){ err.textContent='Preencha login e senha'; return; }
+      if(pass.length<4){ err.textContent='A senha deve ter ao menos 4 caracteres'; return; }
+      if(pass!==pass2){ err.textContent='As senhas não conferem'; return; }
+      setAuth({modo:'senha', user, hash:await hashStr(pass)});
+      desbloquear(); toast('Acesso criado');
+    }
+    return;
+  }
+
+  // login
+  const auth=getAuth();
+  if(auth.modo==='pin'){
+    const pin=document.getElementById('lkPin').value.trim();
+    if(!pin){ err.textContent='Digite o PIN'; return; }
+    if(await hashStr('pin:'+pin)!==auth.hash){ err.textContent='PIN incorreto'; return; }
     desbloquear();
-    toast('Acesso criado');
   }else{
-    const auth=getAuth();
-    const h=await hashStr(pass);
-    if(user.toLowerCase()!==String(auth.user).toLowerCase() || h!==auth.hash){
+    const user=document.getElementById('lkUser').value.trim();
+    const pass=document.getElementById('lkPass').value;
+    if(!user||!pass){ err.textContent='Preencha login e senha'; return; }
+    if(user.toLowerCase()!==String(auth.user).toLowerCase() || await hashStr(pass)!==auth.hash){
       err.textContent='Login ou senha incorretos'; return;
     }
     desbloquear();
@@ -723,8 +844,7 @@ async function lockSubmit(){
 
 function desbloquear(){
   document.getElementById('lockScreen').style.display='none';
-  document.getElementById('lkPass').value='';
-  if(document.getElementById('lkPass2')) document.getElementById('lkPass2').value='';
+  ['lkPass','lkPass2','lkPin','lkPin2'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
   document.getElementById('lkErr').textContent='';
 }
 
@@ -737,14 +857,31 @@ function sair(){
 async function trocarSenha(){
   fecharMenu();
   const auth=getAuth(); if(!auth) return;
-  const atual=await appPrompt('🔒 Trocar senha','Senha atual:'); if(atual===null) return;
-  if(await hashStr(atual)!==auth.hash) return toast('Senha atual incorreta');
-  const nova=await appPrompt('🔒 Nova senha','Mínimo 4 caracteres:'); if(nova===null) return;
-  if(!nova||nova.length<4) return toast('Senha muito curta');
-  const conf=await appPrompt('🔒 Confirmar senha','Repita a nova senha:'); if(conf===null) return;
-  if(nova!==conf) return toast('As senhas não conferem');
-  auth.hash=await hashStr(nova); setAuth(auth);
-  toast('Senha alterada');
+  const ehPin=auth.modo==='pin';
+  // 1) confere o acesso atual
+  const atual=await appPrompt(ehPin?'🔢 Confirmar PIN':'🔒 Trocar senha', ehPin?'PIN atual:':'Senha atual:'); if(atual===null) return;
+  const okAtual = ehPin ? (await hashStr('pin:'+atual.trim())===auth.hash) : (await hashStr(atual)===auth.hash);
+  if(!okAtual) return toast(ehPin?'PIN atual incorreto':'Senha atual incorreta');
+  // 2) pergunta qual tipo quer daqui pra frente
+  const querPin=await appConfirm('Deseja usar PIN (só números)?\n\nOK = PIN   •   Cancelar = Senha (login+senha)','Tipo de acesso');
+  if(querPin){
+    const novo=await appPrompt('🔢 Novo PIN','4 a 6 números:'); if(novo===null) return;
+    const pin=novo.trim();
+    if(!/^[0-9]{4,6}$/.test(pin)) return toast('PIN deve ter 4 a 6 números');
+    const conf=await appPrompt('🔢 Confirmar PIN','Repita o PIN:'); if(conf===null) return;
+    if(pin!==conf.trim()) return toast('Os PINs não conferem');
+    setAuth({modo:'pin', hash:await hashStr('pin:'+pin)});
+    toast('Agora você entra com PIN');
+  }else{
+    const user=await appPrompt('🔑 Login','Nome de usuário:', auth.user||''); if(user===null) return;
+    if(!user.trim()) return toast('Digite o login');
+    const nova=await appPrompt('🔒 Nova senha','Mínimo 4 caracteres:'); if(nova===null) return;
+    if(!nova||nova.length<4) return toast('Senha muito curta');
+    const conf=await appPrompt('🔒 Confirmar senha','Repita a nova senha:'); if(conf===null) return;
+    if(nova!==conf) return toast('As senhas não conferem');
+    setAuth({modo:'senha', user:user.trim(), hash:await hashStr(nova)});
+    toast('Agora você entra com login e senha');
+  }
 }
 
 /* ---------- Consultar preço ---------- */
@@ -839,6 +976,7 @@ function irPara(tab){
   document.getElementById(tab+'View').classList.add('active');
   if(tab==='cadastro') renderCadastro();
   if(tab==='valores') renderValores();
+  if(tab==='auditoria') renderAuditoria();
   // esconde o rodapé fixo fora da comanda
   const f=document.getElementById('fixedFooter'); if(f) f.style.display='none';
   // rodapé "Voltar ao início" só na tela de cadastro
@@ -887,6 +1025,79 @@ function salvarTodosValores(){
 }
 
 /* ============================================================
+   AUDITORIA / LIXEIRA
+   ============================================================ */
+function renderAuditoria(){
+  limparLixeiraAntiga();
+  const box=document.getElementById('listAuditoria');
+  // ---- backups automáticos (10 em 10 min) ----
+  let bkpHtml='';
+  try{
+    const lista=JSON.parse(localStorage.getItem(AUTO_BKP_KEY)||'[]');
+    if(lista.length){
+      bkpHtml=`<div class="val-sec" style="margin-top:0">💾 Backups automáticos</div>`+
+        lista.map(b=>{
+          const d=new Date(b.em);
+          return `<div class="audit-item">
+            <div class="audit-info"><b>Backup ${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</b><span>cópia automática de segurança</span></div>
+            <div class="audit-acts"><button class="audit-rest" onclick="restaurarBackupAuto(${b.em})">↩️ Restaurar</button></div>
+          </div>`;
+        }).join('');
+      bkpHtml+=`<div class="val-sec">🗑️ Itens apagados</div>`;
+    }
+  }catch(e){}
+
+  if(!db.lixeira.length){ box.innerHTML=bkpHtml+'<div class="hint">Nenhum item apagado. Tudo que você excluir aparecerá aqui.</div>'; return; }
+  box.innerHTML=bkpHtml+db.lixeira.map(it=>{
+    const d=new Date(it.apagadoEm);
+    const diasRest=LIXO_DIAS-Math.floor((Date.now()-it.apagadoEm)/(24*60*60*1000));
+    return `<div class="audit-item">
+      <div class="audit-info">
+        <b>${esc(it.descricao||it.tipo)}</b>
+        <span>Apagado em ${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · some em ${diasRest} dia(s)</span>
+      </div>
+      <div class="audit-acts">
+        <button class="audit-rest" onclick="restaurarLixo('${it.id}')">↩️ Restaurar</button>
+        <button class="audit-del" onclick="apagarLixoDefinitivo('${it.id}')">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function restaurarLixo(id){
+  const it=db.lixeira.find(x=>x.id===id);
+  if(!it) return;
+  const d=it.dados;
+  if(it.tipo==='produto' && d.produto){
+    // garante que a seção ainda existe
+    if(!db.secoes.some(s=>s.id===d.produto.secaoId)){
+      if(db.secoes[0]) d.produto.secaoId=db.secoes[0].id;
+    }
+    db.produtos.push(d.produto);
+  }else if(it.tipo==='secao' && d.secao){
+    if(!db.secoes.some(s=>s.id===d.secao.id)) db.secoes.push(d.secao);
+    (d.produtos||[]).forEach(p=>{ if(!db.produtos.some(x=>x.id===p.id)) db.produtos.push(p); });
+  }else if(it.tipo==='pagamento' && d.pagamento){
+    db.pagamentos.push(d.pagamento);
+  }else if(it.tipo==='comanda' && d.comanda){
+    db.comandasAbertas.unshift(d.comanda);
+  }else if(it.tipo==='venda' && d.venda){
+    db.historico.unshift(d.venda);
+    db.historico.sort((a,b)=>new Date(b.data)-new Date(a.data));
+  }
+  db.lixeira=db.lixeira.filter(x=>x.id!==id);
+  save();
+  renderAuditoria(); renderComanda(); renderCadastro();
+  if(document.getElementById('historicoView').classList.contains('active')) renderHistorico();
+  toast('Restaurado ✔');
+}
+async function apagarLixoDefinitivo(id){
+  if(!await appConfirm('Apagar este item DEFINITIVAMENTE? Não poderá ser restaurado.')) return;
+  db.lixeira=db.lixeira.filter(x=>x.id!==id);
+  save(); renderAuditoria();
+  toast('Apagado definitivamente');
+}
+
+/* ============================================================
    CADASTRO
    ============================================================ */
 function addSecao(){
@@ -925,19 +1136,29 @@ function addPagamento(){
 }
 
 async function delSecao(id){
-  if(!await appConfirm('Excluir seção e todos os seus produtos?')) return;
+  if(!await appConfirm('Excluir seção e todos os seus produtos? Vai para a Auditoria (restaurável por 30 dias).')) return;
+  const sec=db.secoes.find(s=>s.id===id);
+  const prods=db.produtos.filter(p=>p.secaoId===id);
+  paraLixeira('secao', {secao:sec, produtos:prods}, '📁 Seção "'+(sec?sec.nome:'')+'" ('+prods.length+' produto(s))');
   db.secoes=db.secoes.filter(s=>s.id!==id);
   db.produtos=db.produtos.filter(p=>p.secaoId!==id);
   save(); renderCadastro(); renderComanda();
+  toast('Movido para Auditoria');
 }
 function delProduto(id){
+  const p=db.produtos.find(x=>x.id===id);
+  if(p) paraLixeira('produto', {produto:p}, '🛒 Produto "'+p.nome+'" ('+brl(p.valor)+')');
   db.produtos=db.produtos.filter(p=>p.id!==id);
   delete comanda[id];
   save(); renderCadastro(); renderComanda();
+  toast('Movido para Auditoria');
 }
 function delPagamento(id){
+  const p=db.pagamentos.find(x=>x.id===id);
+  if(p) paraLixeira('pagamento', {pagamento:p}, '💳 Pagamento "'+p.nome+'"');
   db.pagamentos=db.pagamentos.filter(p=>p.id!==id);
   save(); renderCadastro();
+  toast('Movido para Auditoria');
 }
 
 function renderCadastro(){
@@ -1080,11 +1301,14 @@ function voltarComandas(){
 }
 async function excluirComanda(id, ev){
   if(ev) ev.stopPropagation();
-  if(!await appConfirm('Excluir esta comanda aberta? Os itens não lançados serão perdidos.')) return;
+  if(!await appConfirm('Excluir esta comanda/mesa aberta? Vai para a Auditoria (restaurável por 30 dias).')) return;
+  const c=db.comandasAbertas.find(x=>x.id===id);
+  if(c) paraLixeira('comanda', {comanda:c}, '🪑 Comanda/Mesa "'+(c.nome||'')+'"');
   db.comandasAbertas=db.comandasAbertas.filter(c=>c.id!==id);
   save();
   if(comandaAtivaId===id){ comandaAtivaId=null; comanda={}; window._resp=''; }
   renderComanda();
+  toast('Movido para Auditoria');
 }
 
 function renderComanda(){
@@ -1577,9 +1801,15 @@ function renderHistorico(){
 }
 function toggleItens(id){ document.getElementById('it-'+id).classList.toggle('show'); }
 async function delHist(id){
-  if(!await appConfirm('Excluir esta comanda do histórico?')) return;
+  if(!await appConfirm('Excluir esta venda do histórico? Vai para a Auditoria (restaurável por 30 dias).')) return;
+  const c=db.historico.find(x=>x.id===id);
+  if(c){
+    const d=new Date(c.data);
+    paraLixeira('venda', {venda:c}, '🧾 Venda '+d.toLocaleDateString('pt-BR')+' — '+(c.responsavel||'-')+' — '+brl(c.total));
+  }
   db.historico=db.historico.filter(c=>c.id!==id);
   save(); renderHistorico();
+  toast('Movido para Auditoria');
 }
 
 /* ============================================================
@@ -1769,6 +1999,11 @@ document.addEventListener('focusin', function(ev){
     setTimeout(()=>{ try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(_){ } }, 300);
   }
 });
+
+// backup automático a cada 10 minutos (só se houve mudança)
+limparLixeiraAntiga();
+window.__dbChanged=false;
+setInterval(backupAutomatico, 10*60*1000);
 
 </script>
 </body>
