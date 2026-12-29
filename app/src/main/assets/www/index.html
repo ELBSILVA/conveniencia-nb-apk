@@ -243,6 +243,11 @@
   .cont-tabela{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
   .cont-tabela th,.cont-tabela td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left}
   .cont-tabela th{color:var(--muted);font-size:11px;text-transform:uppercase}
+  .cont-card{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+  .cont-card-top{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .cont-card-top b{display:block;font-size:15px}
+  .cont-card-top span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+  .cont-card-acts{display:flex;gap:6px;margin-top:10px}
   .audit-acts{display:flex;gap:6px;flex-shrink:0}
   .audit-rest{background:var(--ok);color:#fff;border-radius:9px;padding:9px 11px;font-size:12px;font-weight:700;white-space:nowrap}
   .audit-del{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid var(--danger);border-radius:9px;padding:9px 11px;font-size:14px}
@@ -1290,17 +1295,19 @@ function renderContagemHome(){
     html += `<div class="hint">Nenhuma contagem ainda. Toque em <b>Nova contagem</b> para conferir o estoque.</div>`;
   } else {
     html += lista.map(c=>{
-      const d=new Date(c.criadoEm);
+      const d=new Date(c.salvoEm || c.criadoEm);
       const nItens=(c.linhas||[]).filter(l=>l.qtd!==''&&l.qtd!=null).length;
-      return `<div class="audit-item">
-        <div class="audit-info">
-          <b>${esc(c.nome||'(sem nome)')}</b>
-          <span>${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${nItens} produto(s)</span>
+      return `<div class="cont-card">
+        <div class="cont-card-top" onclick="verContagem('${c.id}')">
+          <div style="flex:1;min-width:0">
+            <b>${esc(c.nome||'(sem nome)')}</b>
+            <span>🗓️ ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${nItens} item(ns)</span>
+          </div>
+          <span style="color:var(--muted);font-size:20px">›</span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn-sm" onclick="verContagem('${c.id}')">👁️ Ver</button>
-          <button class="btn-sm" onclick="editarContagem('${c.id}')">✏️ Editar</button>
-          <button class="btn-sm" onclick="enviarContagemWhats('${c.id}')">📲 WhatsApp</button>
+        <div class="cont-card-acts">
+          <button class="btn-sm btn-verde" style="flex:1" onclick="enviarContagemWhats('${c.id}')">📲 WhatsApp</button>
+          <button class="btn-sm" onclick="editarContagem('${c.id}')">✏️</button>
           <button class="btn-sm btn-vermelho" onclick="excluirContagem('${c.id}')">🗑️</button>
         </div>
       </div>`;
@@ -1375,9 +1382,7 @@ function abrirFormContagem(id){
   if(!Array.isArray(db.contagens)) db.contagens=[];
   const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
   garantirLinhas(c);
-  const de = c.periodoDe || '';
-  const ate = c.periodoAte || '';
-  const vend = vendidoPorProduto(c.periodoDe, c.periodoAte);
+  const vend = vendidoPorProduto(null, null); // todas as vendas registradas
 
   const linhasHtml = c.linhas.map((l,i)=>{
     const vendido = vend[(l.nome||'').toLowerCase().trim()] || 0;
@@ -1400,12 +1405,7 @@ function abrirFormContagem(id){
         <label style="font-size:12px;color:var(--muted)">Quem está contando?</label>
         <input id="contNome" type="text" value="${esc(c.nome||'')}" placeholder="Ex.: Leandro" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:15px;margin-top:4px">
       </div>
-      <div class="hint" style="margin-top:0">${(db.produtos&&db.produtos.length)?'Esta contagem é sua, independente. Os produtos cadastrados já vêm na lista; você pode <b>mudar o nome</b>, <b>incluir</b> ou <b>remover</b> itens. Digite quanto contou de cada um. Ao lado aparece quanto foi <b>vendido</b> (para comparar depois, se quiser).':'Você ainda não tem produtos cadastrados. Digite o <b>nome</b> e a <b>quantidade</b> nas linhas abaixo, ou toque em <b>Incluir produto</b> para adicionar mais.'}</div>
-      <div class="cont-periodo">
-        <label>Vendas de<input type="datetime-local" id="contDe" value="${de}"></label>
-        <label>até<input type="datetime-local" id="contAte" value="${ate}"></label>
-      </div>
-      <div class="hint">Em branco = todas as vendas. <button class="btn-sm" style="margin-left:6px" onclick="salvarContagem('${c.id}',true)">🔄 Atualizar vendido</button></div>
+      <div class="hint" style="margin-top:0">${(db.produtos&&db.produtos.length)?'Os produtos cadastrados já vêm na lista. Digite <b>quanto você contou</b> de cada um. Você pode <b>incluir</b> ou <b>remover</b> itens. Ao lado aparece quanto foi <b>vendido</b>.':'Digite o <b>nome</b> e a <b>quantidade</b> nas linhas abaixo, ou toque em <b>Incluir produto</b>.'}</div>
       <div id="contLinhas">${linhasHtml}</div>
       <button class="btn-sm" style="width:100%;margin-top:10px;background:var(--accent2);color:#fff;padding:11px" onclick="incluirLinhaContagem('${c.id}')">➕ Incluir produto</button>
     </div>
@@ -1437,20 +1437,20 @@ function removerLinhaContagem(id,i){
   abrirFormContagem(id);
 }
 
-function salvarContagem(id, apenasReabrir){
+function salvarContagem(id){
+ try{
   const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
   const inpNome=document.getElementById('contNome');
   if(inpNome) c.nome=(inpNome.value||'').trim();
   _lerLinhasDaTela(c);
-  const de=document.getElementById('contDe'), ate=document.getElementById('contAte');
-  c.periodoDe = de && de.value ? new Date(de.value).toISOString() : null;
-  c.periodoAte = ate && ate.value ? new Date(ate.value).toISOString() : null;
-  c.editadoEm=new Date().toISOString();
-  subirVersao();
-  if(apenasReabrir){ abrirFormContagem(id); toast('Vendido atualizado'); return; }
+  c.periodoDe=null; c.periodoAte=null;
   if(!c.nome) return toast('Informe quem está contando');
+  c.salvoEm=new Date().toISOString();   // data e hora em que foi salva
+  c.editadoEm=c.salvoEm;
+  subirVersao();
   toast('Contagem salva ✔');
   verContagem(id);
+ }catch(e){ try{ toast('Erro ao salvar: '+e.message); }catch(_){ alert('Erro: '+e.message); } }
 }
 
 // contagem imediatamente anterior a esta (para usar como estoque inicial automático)
@@ -1484,14 +1484,11 @@ function linhasResultado(c){
 }
 
 function verContagem(id){
+ try{
   const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
   const linhas=linhasResultado(c);
-  const d=new Date(c.criadoEm);
-  let per='todas as vendas';
-  if(c.periodoDe||c.periodoAte){
-    const f=x=> x? new Date(x).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '…';
-    per=`${f(c.periodoDe)} → ${f(c.periodoAte)}`;
-  }
+  const d=new Date(c.salvoEm || c.criadoEm);
+  const quando = d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   const temAnterior = linhas.some(l=>l.ini!==null);
   const rows = linhas.map(l=>{
     const cor = l.dif===null ? '#888' : (l.dif===0 ? '#1b8a3a' : (l.dif<0 ? '#c62828' : '#e67e00'));
@@ -1512,36 +1509,33 @@ function verContagem(id){
   const html = `
     <div class="block">
       <h3>📦 Contagem — ${esc(c.nome)}</h3>
-      <div class="hint" style="margin-top:0">${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · Período: ${per}</div>
+      <div class="hint" style="margin-top:0">🗓️ Salva em ${quando}</div>
       <div class="cont-resumo">${temAnterior?`✔️ ${nOk} bateram · ⚠️ ${nDif} com diferença`:`📋 ${linhas.length} produto(s) contado(s)`}</div>
+      <button class="btn btn-verde" style="width:100%;margin:8px 0 14px;font-size:16px;padding:15px" onclick="enviarContagemWhats('${c.id}')">📲 Enviar por WhatsApp</button>
       <div style="overflow-x:auto">
       <table class="cont-tabela">
         <thead><tr><th>Produto</th><th>Inic.</th><th>Vend.</th><th>Esper.</th><th>Contei</th><th>Dif.</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="6" style="text-align:center;color:#888">Nenhum produto contado</td></tr>'}</tbody>
       </table>
       </div>
-      <div class="hint">${temAnterior?'Esperado = contagem anterior − vendido. Diferença = contei − esperado. ':'Inicial e esperado aparecem a partir da 2ª contagem (usa a anterior como ponto de partida). '}<span style="color:#c62828">Negativo</span> = falta; <span style="color:#e67e00">positivo</span> = sobra.</div>
+      <div class="hint">${temAnterior?'Esperado = contagem anterior − vendido. Diferença = contei − esperado. ':'Inicial e esperado aparecem a partir da 2ª contagem. '}<span style="color:#c62828">Negativo</span> = falta; <span style="color:#e67e00">positivo</span> = sobra.</div>
     </div>
     <div style="display:flex;gap:8px;padding:0 14px 16px;flex-wrap:wrap">
       <button class="btn" style="flex:1;min-width:120px;background:#555;color:#fff" onclick="renderContagemHome()">← Voltar</button>
       <button class="btn" style="flex:1;min-width:120px;background:#2962ff;color:#fff" onclick="editarContagem('${c.id}')">✏️ Editar</button>
-      <button class="btn btn-verde" style="flex:1;min-width:120px" onclick="enviarContagemWhats('${c.id}')">📲 Compartilhar</button>
     </div>
     <div style="height:60px"></div>`;
   document.getElementById('contagemHome').innerHTML = html;
+ }catch(e){ try{ toast('Erro ao ver contagem: '+e.message); }catch(_){ alert('Erro: '+e.message); } }
 }
 
 function textoContagem(c){
   const linhas=linhasResultado(c);
-  const d=new Date(c.criadoEm);
+  const d=new Date(c.salvoEm || c.criadoEm);
   const nomeApp=(db.config && db.config.nomeApp) || 'ELBS PDV';
   let t=`📦 *CONTAGEM DE ESTOQUE* — ${nomeApp}\n`;
   t+=`Conferente: *${c.nome}*\n`;
-  t+=`${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}\n`;
-  if(c.periodoDe||c.periodoAte){
-    const f=x=> x? new Date(x).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '…';
-    t+=`Período das vendas: ${f(c.periodoDe)} → ${f(c.periodoAte)}\n`;
-  }
+  t+=`🗓️ ${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}\n`;
   const temAnterior = linhas.some(l=>l.ini!==null);
   if(temAnterior){
     t+=`\nProduto: inic / vend / esper / contei / dif\n`;
