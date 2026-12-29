@@ -65,10 +65,10 @@
   .drawer-item:active{background:var(--surface2)}
 
   /* ---------- Atualizar valores ---------- */
-  .val-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
-  .val-row .vn{flex:1;font-size:14px;font-weight:600;min-width:0}
-  .val-row .vinput{width:95px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--txt);font-size:15px;text-align:right}
-  .val-row .vsave{background:var(--ok);color:#fff;width:40px;height:40px;border-radius:8px;font-size:17px;flex-shrink:0}
+  .val-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .val-row .vname{flex:1 1 100%;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--txt);font-size:15px;font-weight:600;min-width:0}
+  .val-row .vinput{flex:1;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:9px;color:var(--txt);font-size:15px;text-align:right}
+  .val-row .vsave{background:var(--ok);color:#fff;width:46px;height:42px;border-radius:8px;font-size:17px;flex-shrink:0}
   .val-sec{font-size:13px;font-weight:700;color:var(--accent);margin:14px 0 4px;text-transform:uppercase}
 
   /* ---------- Tabs ---------- */
@@ -334,7 +334,7 @@
     <button onclick="fecharMenu()" class="dclose">✕</button>
   </div>
   <button class="drawer-item" onclick="irPara('cadastro')">➕ Cadastro (seções, produtos, pagamentos)</button>
-  <button class="drawer-item" onclick="irPara('valores')">💲 Atualizar valores</button>
+  <button class="drawer-item" onclick="irPara('valores')">💲 Editar produtos (nome/preço)</button>
   <button class="drawer-item" onclick="exportarBackup()">⬇️ Exportar backup</button>
   <button class="drawer-item" onclick="document.getElementById('inpImport').click()">⬆️ Importar backup</button>
   <button class="drawer-item" onclick="relatorioPDF()">📄 Relatório em PDF</button>
@@ -450,8 +450,8 @@
   <!-- ================= ATUALIZAR VALORES ================= -->
   <section id="valoresView" class="view">
     <div class="block">
-      <h3>💲 Atualizar valores</h3>
-      <div class="hint" style="margin-top:0;margin-bottom:10px">Altere o preço e toque em salvar (✔). Ou use "Salvar tudo" no fim.</div>
+      <h3>💲 Editar produtos (nome e preço)</h3>
+      <div class="hint" style="margin-top:0;margin-bottom:10px">Altere o nome e/ou o preço e toque em salvar (✔). Ou use "Salvar tudo" no fim.</div>
       <div id="listValores"></div>
       <button class="btn-add" style="margin-top:4px" onclick="salvarTodosValores()">✔ Salvar tudo</button>
     </div>
@@ -855,27 +855,35 @@ function renderValores(){
     if(!prods.length) return '';
     return `<div class="val-sec">📁 ${esc(s.nome)}</div>` + prods.map(p=>`
       <div class="val-row">
-        <span class="vn">${esc(p.nome)}</span>
+        <input class="vname" id="nome-${p.id}" type="text" value="${esc(p.nome)}" placeholder="Nome do produto">
         <input class="vinput" id="val-${p.id}" type="number" inputmode="decimal" step="0.01" value="${p.valor}">
         <button class="vsave" onclick="salvarValor('${p.id}')">✔</button>
       </div>`).join('');
   }).join('');
 }
 function salvarValor(id){
+  const inpN=document.getElementById('nome-'+id);
   const inp=document.getElementById('val-'+id);
+  const nome=(inpN?inpN.value:'').trim();
   const novo=parseFloat(String(inp.value).replace(',','.'));
+  if(!nome) return toast('Digite o nome');
   if(isNaN(novo)||novo<0) return toast('Valor inválido');
   const p=db.produtos.find(x=>x.id===id);
-  if(p){ p.valor=novo; save(); renderComanda(); toast('Preço atualizado'); }
+  if(p){ p.nome=nome; p.valor=novo; save(); renderComanda(); renderCadastro(); toast('Produto atualizado'); }
 }
 function salvarTodosValores(){
   let ok=0;
   db.produtos.forEach(p=>{
+    const inpN=document.getElementById('nome-'+p.id);
     const inp=document.getElementById('val-'+p.id);
-    if(inp){ const n=parseFloat(String(inp.value).replace(',','.')); if(!isNaN(n)&&n>=0){ p.valor=n; ok++; } }
+    if(inp){
+      const n=parseFloat(String(inp.value).replace(',','.'));
+      const nome=inpN?inpN.value.trim():p.nome;
+      if(!isNaN(n)&&n>=0&&nome){ p.nome=nome; p.valor=n; ok++; }
+    }
   });
-  save(); renderComanda();
-  toast(ok+' preço(s) salvos');
+  save(); renderComanda(); renderCadastro();
+  toast(ok+' produto(s) salvos');
 }
 
 /* ============================================================
