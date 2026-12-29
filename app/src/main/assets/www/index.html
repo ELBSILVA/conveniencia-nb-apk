@@ -365,9 +365,6 @@
   .lock-card .btn-add{margin-top:6px}
   .lock-err{color:var(--danger);font-size:13px;text-align:center;margin-top:10px;min-height:16px}
 </style>
-<script src="lib/qrcode.js"></script>
-<script src="lib/jsQR.js"></script>
-<script src="lib/pako.min.js"></script>
 </head>
 <body>
 
@@ -465,15 +462,13 @@
     <!-- escolha inicial -->
     <div id="syncMenu">
       <div id="ultimaSyncBox" style="background:#eef6ff;border:1px solid #b9d6f5;border-radius:10px;padding:12px;margin-bottom:14px;color:#0b3d66;font-size:13px"></div>
-      <p class="hint" style="text-align:center;margin-bottom:14px">Junta os dados de dois celulares por QR Code, sem internet. Nada é apagado — os itens são somados e as remoções respeitadas.</p>
-      <button class="btn-add" style="margin-bottom:10px" onclick="syncEnviar()">📤 Enviar por QR Code</button>
-      <button class="btn-add" style="background:var(--accent2);margin-bottom:10px" onclick="syncReceber()">📥 Receber por QR Code (câmera)</button>
-      <button class="btn-add" style="background:#25D366" onclick="enviarArquivoSync()">📎 Enviar por WhatsApp / arquivo</button>
-      <p class="hint" style="text-align:center;margin-top:8px;font-size:12px">Para receber por arquivo: o outro manda pelo WhatsApp, você toca no arquivo e escolhe <b>ELBS PDV</b>.</p>
+      <p class="hint" style="text-align:center;margin-bottom:14px">Junta os dados de dois celulares por arquivo, sem internet. Nada é apagado — os itens são somados e as remoções respeitadas.</p>
+      <button class="btn-add" style="background:#25D366;margin-bottom:10px" onclick="enviarArquivoSync()">📎 Enviar por WhatsApp / arquivo</button>
+      <p class="hint" style="text-align:center;margin-top:8px;font-size:12px">Para receber: o outro manda o arquivo pelo WhatsApp, você toca nele e escolhe <b>ELBS PDV</b>.</p>
       <div style="background:#fff7e6;border:1px solid #f0d089;border-radius:10px;padding:12px;margin-top:14px;color:#664d03;font-size:13px">
         <b>Para os dois ficarem iguais, faça 2 passos:</b><br>
-        1️⃣ Um ENVIA e o outro RECEBE.<br>
-        2️⃣ Depois troque: o outro ENVIA e este RECEBE.
+        1️⃣ Um ENVIA o arquivo e o outro abre com o ELBS PDV.<br>
+        2️⃣ Depois troque: o outro ENVIA e este abre.
       </div>
       <!-- checklist de confirmação -->
       <div id="syncCheck" style="background:#f3f6f9;border:1px solid #d6dee6;border-radius:10px;padding:12px;margin-top:12px;color:#111;font-size:14px">
@@ -483,24 +478,6 @@
         <div id="chkOk" style="margin-top:10px;font-weight:800;color:#1f9d4d;display:none">✅ Tudo sincronizado! Os dois aparelhos estão iguais.</div>
         <button class="btn-cancel" style="margin-top:10px;padding:8px 12px;font-size:12px" onclick="resetCheck()">Reiniciar check-in</button>
       </div>
-    </div>
-    <!-- área de envio (QRs) -->
-    <div id="syncEnvio" style="display:none;text-align:center">
-      <div id="qrBox" style="background:#fff;display:inline-block;padding:10px;border-radius:12px"></div>
-      <div id="qrInfo" style="margin:12px 0;font-weight:700;color:#111"></div>
-      <div style="display:flex;gap:8px;justify-content:center">
-        <button class="btn-add" style="flex:0 0 auto;padding:12px 18px" onclick="qrAnterior()">◀</button>
-        <button class="btn-add" style="flex:0 0 auto;padding:12px 18px" onclick="qrProximo()">▶</button>
-      </div>
-      <p class="hint" id="qrDica" style="margin-top:12px"></p>
-    </div>
-    <!-- área de recebimento (câmera) -->
-    <div id="syncCamera" style="display:none;text-align:center">
-      <video id="syncVideo" playsinline style="width:100%;max-width:340px;border-radius:12px;background:#000"></video>
-      <canvas id="syncCanvas" style="display:none"></canvas>
-      <div id="syncStatus" style="margin:12px 0;font-weight:700;color:#111">Aponte para o QR Code do outro aparelho...</div>
-      <div id="syncProgresso" style="margin-bottom:10px;color:#111"></div>
-      <button class="btn-cancel" onclick="pararCamera()">Parar câmera</button>
     </div>
   </div>
 </div>
@@ -1349,21 +1326,30 @@ function abrirFormContagem(id){
   const de = c.periodoDe || '';
   const ate = c.periodoAte || '';
   const vend = vendidoPorProduto(c.periodoDe, c.periodoAte);
-  // lista TODOS os produtos cadastrados por seção; você só digita a quantidade contada
-  const linhas = secoesOrdenadas().map(s=>{
+  const mostrados=new Set();
+  function linhaProduto(p){
+    mostrados.add(p.id);
+    const vf = c.fim[p.id]!=null ? c.fim[p.id] : '';
+    const vendido = vend[(p.nome||'').toLowerCase().trim()] || 0;
+    return `<div class="cont-row">
+      <div class="cont-nome">${esc(p.nome)}<br><small style="color:var(--muted)">vendido: ${vendido}</small></div>
+      <div class="cont-campos">
+        <label>Contei<input type="number" min="0" inputmode="numeric" id="cf-${p.id}" value="${vf}" placeholder="0"></label>
+      </div>
+    </div>`;
+  }
+  // lista TODOS os produtos cadastrados, por seção; você só digita a quantidade contada
+  let linhas = secoesOrdenadas().map(s=>{
     const prods=produtosOrdenados(s.id);
     if(!prods.length) return '';
-    return `<div class="val-sec">📁 ${esc(s.nome)}</div>` + prods.map(p=>{
-      const vf = c.fim[p.id]!=null ? c.fim[p.id] : '';
-      const vendido = vend[(p.nome||'').toLowerCase().trim()] || 0;
-      return `<div class="cont-row">
-        <div class="cont-nome">${esc(p.nome)}<br><small style="color:var(--muted)">vendido: ${vendido}</small></div>
-        <div class="cont-campos">
-          <label>Contei<input type="number" min="0" inputmode="numeric" id="cf-${p.id}" value="${vf}" placeholder="0"></label>
-        </div>
-      </div>`;
-    }).join('');
+    return `<div class="val-sec">📁 ${esc(s.nome)}</div>` + prods.map(linhaProduto).join('');
   }).join('');
+  // garante que nenhum produto suma: os que não entraram em nenhuma seção vão para "Outros"
+  const orfaos=(db.produtos||[]).filter(p=>!mostrados.has(p.id));
+  if(orfaos.length){
+    orfaos.sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt',{sensitivity:'base'}));
+    linhas += `<div class="val-sec">📁 Outros</div>` + orfaos.map(linhaProduto).join('');
+  }
 
   const html = `
     <div class="block">
@@ -2664,7 +2650,6 @@ function mesclarDB(outro){
 }
 
 /* ---------- Sincronização por QR Code ---------- */
-let qrFatias=[], qrIndex=0, syncStream=null, syncLoop=null;
 let chkEnviado=false, chkRecebido=false;
 function atualizarCheck(){
   const e=document.getElementById('chkEnviado'), r=document.getElementById('chkRecebido'), ok=document.getElementById('chkOk');
@@ -2675,9 +2660,7 @@ function atualizarCheck(){
 function resetCheck(){ chkEnviado=false; chkRecebido=false; atualizarCheck(); toast('Check-in reiniciado'); }
 function abrirSincronizar(){
   fecharMenu();
-  document.getElementById('syncMenu').style.display='block';
-  document.getElementById('syncEnvio').style.display='none';
-  document.getElementById('syncCamera').style.display='none';
+  const mn=document.getElementById('syncMenu'); if(mn) mn.style.display='block';
   atualizarCheck();
   // status dos dados deste aparelho
   const box=document.getElementById('ultimaSyncBox');
@@ -2689,7 +2672,7 @@ function abrirSincronizar(){
   document.getElementById('syncScreen').classList.add('show');
 }
 function fecharSync(){
-  pararCamera();
+  try{ pararCamera(); }catch(e){}
   document.getElementById('syncScreen').classList.remove('show');
 }
 // envia os dados como ARQUIVO (WhatsApp, e-mail, Drive...)
@@ -2705,126 +2688,7 @@ function enviarArquivoSync(){
     toast('Disponível apenas no app instalado');
   }
 }
-// comprime o db e divide em fatias que cabem num QR
-function syncEnviar(){
-  try{
-    const json=JSON.stringify(db);
-    const comp=pako.deflate(json);                 // gzip -> Uint8Array
-    let bin=''; for(let i=0;i<comp.length;i++) bin+=String.fromCharCode(comp[i]);
-    const b64=btoa(bin);                           // base64
-    const TAM=1200;                                // caracteres por QR
-    qrFatias=[];
-    const total=Math.ceil(b64.length/TAM);
-    for(let i=0;i<total;i++){
-      qrFatias.push('NB'+(i+1)+'/'+total+':'+b64.substr(i*TAM,TAM));
-    }
-    qrIndex=0;
-    document.getElementById('syncMenu').style.display='none';
-    document.getElementById('syncEnvio').style.display='block';
-    const dAlt = db.ultimaAlteracao ? new Date(db.ultimaAlteracao) : new Date();
-    const quando = dAlt.toLocaleDateString('pt-BR')+' '+dAlt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-    document.getElementById('qrDica').innerHTML = '✏️ Seus dados são de <b>'+quando+'</b>.<br>'+(total>1
-      ? 'São '+total+' QR codes. No outro aparelho: "Receber" e passe um por um (◀ ▶).'
-      : 'No outro aparelho: "Receber" e aponte a câmera para este QR.');
-    mostrarQR();
-    chkEnviado=true; atualizarCheck();
-  }catch(e){ toast('Erro ao gerar QR'); }
-}
-function mostrarQR(){
-  const dado=qrFatias[qrIndex];
-  const box=document.getElementById('qrBox');
-  box.innerHTML='';
-  // nível L, tipo automático pelo tamanho
-  const qr=qrcode(0,'L'); qr.addData(dado); qr.make();
-  box.innerHTML=qr.createImgTag(5,8);
-  document.getElementById('qrInfo').textContent='QR '+(qrIndex+1)+' de '+qrFatias.length;
-}
-function qrProximo(){ if(qrIndex<qrFatias.length-1){ qrIndex++; mostrarQR(); } }
-function qrAnterior(){ if(qrIndex>0){ qrIndex--; mostrarQR(); } }
-
-// recebe: abre a câmera e lê os QRs
-let qrRecebidas={}, qrTotal=0;
-async function syncReceber(){
-  document.getElementById('syncMenu').style.display='none';
-  document.getElementById('syncCamera').style.display='block';
-  qrRecebidas={}; qrTotal=0;
-  document.getElementById('syncStatus').textContent='Aponte para o QR Code do outro aparelho...';
-  document.getElementById('syncProgresso').textContent='';
-  try{
-    syncStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-    const v=document.getElementById('syncVideo');
-    v.srcObject=syncStream; v.setAttribute('playsinline',true); await v.play();
-    lerQRLoop();
-  }catch(e){
-    document.getElementById('syncStatus').textContent='Não consegui abrir a câmera. Permita o acesso à câmera nas configurações do app.';
-  }
-}
-function lerQRLoop(){
-  const v=document.getElementById('syncVideo');
-  const cv=document.getElementById('syncCanvas');
-  const ctx=cv.getContext('2d');
-  function tick(){
-    if(!syncStream) return;
-    if(v.readyState===v.HAVE_ENOUGH_DATA){
-      cv.width=v.videoWidth; cv.height=v.videoHeight;
-      ctx.drawImage(v,0,0,cv.width,cv.height);
-      const img=ctx.getImageData(0,0,cv.width,cv.height);
-      const code=jsQR(img.data,img.width,img.height);
-      if(code && code.data && code.data.indexOf('NB')===0){
-        processarFatiaQR(code.data);
-      }
-    }
-    syncLoop=requestAnimationFrame(tick);
-  }
-  tick();
-}
-function processarFatiaQR(txt){
-  // formato: NB{i}/{total}:{dados}
-  const m=txt.match(/^NB(\d+)\/(\d+):(.*)$/s);
-  if(!m) return;
-  const i=parseInt(m[1],10), total=parseInt(m[2],10), dados=m[3];
-  qrTotal=total;
-  if(!qrRecebidas[i]){
-    qrRecebidas[i]=dados;
-    if(navigator.vibrate) navigator.vibrate(40);
-  }
-  const lidas=Object.keys(qrRecebidas).length;
-  document.getElementById('syncProgresso').textContent='Lidos '+lidas+' de '+total+' QR codes';
-  if(lidas===total){
-    pararCamera();
-    montarEReceber();
-  }
-}
-function montarEReceber(){
-  try{
-    let b64=''; for(let i=1;i<=qrTotal;i++){ b64+=qrRecebidas[i]||''; }
-    const bin=atob(b64);
-    const bytes=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
-    const json=pako.inflate(bytes,{to:'string'});
-    const outro=JSON.parse(json);
-    // compara as datas antes de mesclar
-    const minhaAnt = db.ultimaAlteracao ? new Date(db.ultimaAlteracao).getTime() : 0;
-    const deleAnt = outro.ultimaAlteracao ? new Date(outro.ultimaAlteracao).getTime() : 0;
-    const r=mesclarDB(outro);
-    db.ultimaSync=new Date().toISOString(); save();
-    let aviso='';
-    if(deleAnt>minhaAnt) aviso=' O outro aparelho estava MAIS atualizado — seus dados foram completados.';
-    else if(minhaAnt>deleAnt) aviso=' Este aparelho estava mais atualizado.';
-    document.getElementById('syncStatus').textContent='✔ Sincronizado! '+r.add+' registro(s) recebido(s).'+aviso;
-    renderComanda(); renderCadastro();
-    chkRecebido=true; atualizarCheck();
-    toast('Sincronizado ✔');
-    // mostra dica do 2º passo
-    setTimeout(()=>{ document.getElementById('syncProgresso').innerHTML='<b>Falta um passo:</b> para os dois ficarem iguais, agora o OUTRO aparelho deve <b>Enviar</b> e ESTE aqui <b>Receber</b>.'; },100);
-  }catch(e){
-    document.getElementById('syncStatus').textContent='Erro ao juntar os dados. Tente novamente.';
-  }
-}
-function pararCamera(){
-  if(syncLoop){ cancelAnimationFrame(syncLoop); syncLoop=null; }
-  if(syncStream){ syncStream.getTracks().forEach(t=>t.stop()); syncStream=null; }
-}
+function pararCamera(){ /* QR removido */ }
 
 function exportarBackup(){
   // guarda a data/hora do backup dentro do arquivo também
