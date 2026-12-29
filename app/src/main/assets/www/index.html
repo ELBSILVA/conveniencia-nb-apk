@@ -444,9 +444,15 @@
   <div class="sync-body" id="syncBody">
     <!-- escolha inicial -->
     <div id="syncMenu">
-      <p class="hint" style="text-align:center;margin-bottom:16px">Passe os dados entre dois celulares por QR Code, sem internet. Os dados são <b>somados</b> (nada é apagado).</p>
-      <button class="btn-add" style="margin-bottom:10px" onclick="syncEnviar()">📤 Enviar deste aparelho</button>
-      <button class="btn-add" style="background:var(--accent2)" onclick="syncReceber()">📥 Receber no outro aparelho</button>
+      <div id="ultimaSyncBox" style="background:#eef6ff;border:1px solid #b9d6f5;border-radius:10px;padding:12px;margin-bottom:14px;color:#0b3d66;font-size:13px"></div>
+      <p class="hint" style="text-align:center;margin-bottom:14px">Junta os dados de dois celulares por QR Code, sem internet. Nada é apagado — os itens são somados e as remoções respeitadas.</p>
+      <button class="btn-add" style="margin-bottom:10px" onclick="syncEnviar()">📤 Enviar dados (este mostra o QR)</button>
+      <button class="btn-add" style="background:var(--accent2)" onclick="syncReceber()">📥 Receber dados (lê o QR do outro)</button>
+      <div style="background:#fff7e6;border:1px solid #f0d089;border-radius:10px;padding:12px;margin-top:14px;color:#664d03;font-size:13px">
+        <b>Para os dois ficarem iguais, faça 2 passos:</b><br>
+        1️⃣ Um ENVIA e o outro RECEBE.<br>
+        2️⃣ Depois troque: o outro ENVIA e este RECEBE.
+      </div>
     </div>
     <!-- área de envio (QRs) -->
     <div id="syncEnvio" style="display:none;text-align:center">
@@ -689,6 +695,7 @@ if(!db.ordemModo) db.ordemModo='alfabetica'; // 'alfabetica' | 'personalizada'
 if(db.contador===undefined) db.contador=0;   // código sequencial de comandas/vendas
 if(!db.sangrias) db.sangrias=[];             // retiradas de dinheiro (sem caixa manual)
 if(!db.deviceId) db.deviceId='dev-'+Math.random().toString(36).slice(2,8); // id deste aparelho
+if(!db.ultimaAlteracao) db.ultimaAlteracao=new Date().toISOString(); // horário da última alteração
 function proximoCodigo(){
   db.contador=(db.contador||0)+1;
   return String(db.contador).padStart(4,'0'); // 0001, 0002...
@@ -781,7 +788,7 @@ function salvarComandaAtiva(){
   });
   c.itens=Object.assign({},comanda);
   c.nome=window._resp||c.nome;
-  save(); backupComanda(c);
+  subirVersao(); backupComanda(c);
 }
 // guarda automaticamente um snapshot de cada comanda, indexado pelo código
 const BKP_MESAS_KEY='conveniencia_nb_bkp_mesas_v1';
@@ -797,6 +804,8 @@ function backupComanda(c){
   }catch(e){}
 }
 function save(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); window.__dbChanged=true; }
+// marca o horário da última alteração nos dados (para saber quem está mais atualizado)
+function subirVersao(){ db.ultimaAlteracao=new Date().toISOString(); save(); }
 
 /* ---------- Backup automático a cada 10 min (só se houve mudança) ---------- */
 const AUTO_BKP_KEY='conveniencia_nb_autobkp_v1';
@@ -1977,7 +1986,7 @@ function confirmarPagamento(){
   });
   // remove a comanda da lista de abertas (foi paga)
   if(comandaAtivaId){ db.comandasAbertas=db.comandasAbertas.filter(c=>c.id!==comandaAtivaId); }
-  save();
+  subirVersao();
   closeModal();
   comanda={}; window._resp=''; secaoAberta=null; comandaAtivaId=null;
   renderComanda();
@@ -2213,9 +2222,13 @@ function mesclarDB(outro){
 
   // 7) CONTADOR de códigos: fica o MAIOR dos dois (para não repetir número)
   db.contador = Math.max(db.contador||0, outro.contador||0);
+  // guarda a alteração mais recente entre os dois
+  const minha=db.ultimaAlteracao?new Date(db.ultimaAlteracao).getTime():0;
+  const dele=outro.ultimaAlteracao?new Date(outro.ultimaAlteracao).getTime():0;
+  db.ultimaAlteracao=new Date(Math.max(minha,dele)).toISOString();
 
   save();
-  return {add};
+  return {add, alteracaoOutro: outro.ultimaAlteracao||null};
 }
 
 /* ---------- Sincronização por QR Code ---------- */
@@ -2225,6 +2238,13 @@ function abrirSincronizar(){
   document.getElementById('syncMenu').style.display='block';
   document.getElementById('syncEnvio').style.display='none';
   document.getElementById('syncCamera').style.display='none';
+  // status dos dados deste aparelho
+  const box=document.getElementById('ultimaSyncBox');
+  const fmt=iso=>{ const d=new Date(iso); return d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); };
+  let html='';
+  if(db.ultimaAlteracao) html+='✏️ <b>Última alteração dos seus dados:</b> '+fmt(db.ultimaAlteracao)+'<br>';
+  html+= db.ultimaSync ? ('🔄 <b>Última sincronização:</b> '+fmt(db.ultimaSync)) : '🔄 Você ainda não sincronizou.';
+  box.innerHTML=html; box.style.display='block';
   document.getElementById('syncScreen').classList.add('show');
 }
 function fecharSync(){
@@ -2247,9 +2267,11 @@ function syncEnviar(){
     qrIndex=0;
     document.getElementById('syncMenu').style.display='none';
     document.getElementById('syncEnvio').style.display='block';
-    document.getElementById('qrDica').textContent = total>1
-      ? 'São '+total+' QR codes. No outro aparelho, escolha "Receber" e passe um por um (use ◀ ▶).'
-      : 'No outro aparelho, escolha "Receber" e aponte a câmera para este QR.';
+    const dAlt = db.ultimaAlteracao ? new Date(db.ultimaAlteracao) : new Date();
+    const quando = dAlt.toLocaleDateString('pt-BR')+' '+dAlt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('qrDica').innerHTML = '✏️ Seus dados são de <b>'+quando+'</b>.<br>'+(total>1
+      ? 'São '+total+' QR codes. No outro aparelho: "Receber" e passe um por um (◀ ▶).'
+      : 'No outro aparelho: "Receber" e aponte a câmera para este QR.');
     mostrarQR();
   }catch(e){ toast('Erro ao gerar QR'); }
 }
@@ -2326,10 +2348,19 @@ function montarEReceber(){
     for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
     const json=pako.inflate(bytes,{to:'string'});
     const outro=JSON.parse(json);
+    // compara as datas antes de mesclar
+    const minhaAnt = db.ultimaAlteracao ? new Date(db.ultimaAlteracao).getTime() : 0;
+    const deleAnt = outro.ultimaAlteracao ? new Date(outro.ultimaAlteracao).getTime() : 0;
     const r=mesclarDB(outro);
-    document.getElementById('syncStatus').textContent='✔ Sincronizado! '+r.add+' registro(s) adicionado(s).';
+    db.ultimaSync=new Date().toISOString(); save();
+    let aviso='';
+    if(deleAnt>minhaAnt) aviso=' O outro aparelho estava MAIS atualizado — seus dados foram completados.';
+    else if(minhaAnt>deleAnt) aviso=' Este aparelho estava mais atualizado.';
+    document.getElementById('syncStatus').textContent='✔ Sincronizado! '+r.add+' registro(s) recebido(s).'+aviso;
     renderComanda(); renderCadastro();
     toast('Sincronizado ✔');
+    // mostra dica do 2º passo
+    setTimeout(()=>{ document.getElementById('syncProgresso').innerHTML='<b>Falta um passo:</b> para os dois ficarem iguais, agora o OUTRO aparelho deve <b>Enviar</b> e ESTE aqui <b>Receber</b>.'; },100);
   }catch(e){
     document.getElementById('syncStatus').textContent='Erro ao juntar os dados. Tente novamente.';
   }
