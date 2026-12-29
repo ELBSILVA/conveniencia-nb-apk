@@ -230,13 +230,15 @@
   .btn-sm{border:none;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700;background:var(--surface2);color:var(--txt);cursor:pointer}
   .btn-sm.btn-vermelho{background:rgba(239,68,68,.15);color:var(--danger)}
   .cont-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
-  .cont-nome{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .cont-campos{display:flex;gap:8px}
+  .cont-nome{flex:1 1 0;min-width:0;font-size:14px}
+  .cont-nome .cl-nome{max-width:100%}
+  .cont-campos{display:flex;gap:8px;flex:0 0 auto}
   .cont-campos label{display:flex;flex-direction:column;font-size:10px;color:var(--muted);text-align:center}
   .cont-campos input{width:62px;padding:8px 4px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:15px;text-align:center;margin-top:2px}
-  .cont-periodo{display:flex;gap:8px;margin:10px 0 4px}
-  .cont-periodo label{flex:1;display:flex;flex-direction:column;font-size:11px;color:var(--muted)}
-  .cont-periodo input{padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:13px;margin-top:3px}
+  .cont-periodo{display:flex;flex-direction:column;gap:8px;margin:10px 0 4px}
+  .cont-periodo label{min-width:0;display:flex;flex-direction:column;font-size:11px;color:var(--muted)}
+  .cont-periodo input{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:14px;margin-top:3px}
+  .cont-row .cl-qtd{width:62px}
   .cont-resumo{margin:8px 0;font-size:13px;font-weight:700}
   .cont-tabela{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
   .cont-tabela th,.cont-tabela td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left}
@@ -1347,6 +1349,8 @@ function garantirLinhas(c){
   });
   const vistos=new Set(c.linhas.map(l=>(l.nome||'').toLowerCase().trim()));
   (db.produtos||[]).forEach(p=>{ const k=(p.nome||'').toLowerCase().trim(); if(!vistos.has(k)){ c.linhas.push({nome:p.nome, qtd:''}); vistos.add(k);} });
+  // se não há produtos cadastrados, começa com 3 linhas em branco para digitar
+  if(c.linhas.length===0){ c.linhas=[{nome:'',qtd:''},{nome:'',qtd:''},{nome:'',qtd:''}]; }
 }
 
 function _lerLinhasDaTela(c){
@@ -1388,7 +1392,7 @@ function abrirFormContagem(id){
         <label style="font-size:12px;color:var(--muted)">Quem está contando?</label>
         <input id="contNome" type="text" value="${esc(c.nome||'')}" placeholder="Ex.: Leandro" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:15px;margin-top:4px">
       </div>
-      <div class="hint" style="margin-top:0">Esta contagem é sua, independente. Os produtos cadastrados já vêm na lista; você pode <b>mudar o nome</b>, <b>incluir</b> ou <b>remover</b> itens. Digite quanto contou de cada um. Ao lado aparece quanto foi <b>vendido</b> (para você comparar depois, se quiser).</div>
+      <div class="hint" style="margin-top:0">${(db.produtos&&db.produtos.length)?'Esta contagem é sua, independente. Os produtos cadastrados já vêm na lista; você pode <b>mudar o nome</b>, <b>incluir</b> ou <b>remover</b> itens. Digite quanto contou de cada um. Ao lado aparece quanto foi <b>vendido</b> (para comparar depois, se quiser).':'Você ainda não tem produtos cadastrados. Digite o <b>nome</b> e a <b>quantidade</b> nas linhas abaixo, ou toque em <b>Incluir produto</b> para adicionar mais.'}</div>
       <div class="cont-periodo">
         <label>Vendas de<input type="datetime-local" id="contDe" value="${de}"></label>
         <label>até<input type="datetime-local" id="contAte" value="${ate}"></label>
