@@ -1880,19 +1880,26 @@ function renderCaixa(){
   const box=document.getElementById('caixaBox');
   if(!box) return;
   // dia comercial atual (vira às 6h) + sangrias do dia
-  const dia = histData || hojeISO();
+  const dia = (histData && histData!=='__init__') ? histData : hojeISO();
   const diaTxt = new Date(dia+'T12:00').toLocaleDateString('pt-BR');
   const vendasDia = db.historico.filter(c=>dataLocalISO(c.data)===dia);
   const totalDia = vendasDia.reduce((a,c)=>a+c.total,0);
   const dinheiroDia = vendasDia.filter(c=>c.pagTipo==='dinheiro').reduce((a,c)=>a+c.total,0);
   const sangriasDia = (db.sangrias||[]).filter(s=>dataLocalISO(s.data)===dia);
   const totalSangria = sangriasDia.reduce((a,s)=>a+s.valor,0);
+  // horários de início/fim do caixa com base na virada das 6h
+  const abertura = new Date(dia+'T06:00:00');
+  const fechamento = new Date(abertura); fechamento.setDate(fechamento.getDate()+1);
+  const fmtDia=d=>d.toLocaleDateString('pt-BR')+' '+String(d.getHours()).padStart(2,'0')+':00';
+  const hoje = hojeISO();
+  const statusTxt = (dia===hoje) ? 'Caixa ABERTO' : 'Caixa FECHADO';
   box.className='caixa-box aberto';
   box.innerHTML=`
-    <div class="cstatus"><span class="cdot"></span>Dia comercial: ${diaTxt} <span style="opacity:.7;font-weight:600">(vira às 6h)</span></div>
+    <div class="cstatus"><span class="cdot"></span>${statusTxt} — ${diaTxt}</div>
     <div class="cinfo">
-      Vendas do dia: <b>${brl(totalDia)}</b> (${vendasDia.length})<br>
-      Em dinheiro: <b>${brl(dinheiroDia)}</b>
+      Abertura: <b>${fmtDia(abertura)}</b><br>
+      Fechamento: <b>${fmtDia(fechamento)}</b> <span style="opacity:.7">(virada automática)</span><br>
+      Vendas: <b>${brl(totalDia)}</b> (${vendasDia.length}) &nbsp;•&nbsp; Dinheiro: <b>${brl(dinheiroDia)}</b>
       ${totalSangria>0?`<br>Sangrias: <b>-${brl(totalSangria)}</b> &nbsp;•&nbsp; Dinheiro esperado: <b>${brl(dinheiroDia-totalSangria)}</b>`:''}
     </div>
     <button class="btn-add" style="background:var(--danger)" onclick="sangria()">− Registrar sangria (retirada)</button>`;
