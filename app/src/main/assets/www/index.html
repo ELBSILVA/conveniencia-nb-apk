@@ -446,8 +446,10 @@
     <div id="syncMenu">
       <div id="ultimaSyncBox" style="background:#eef6ff;border:1px solid #b9d6f5;border-radius:10px;padding:12px;margin-bottom:14px;color:#0b3d66;font-size:13px"></div>
       <p class="hint" style="text-align:center;margin-bottom:14px">Junta os dados de dois celulares por QR Code, sem internet. Nada é apagado — os itens são somados e as remoções respeitadas.</p>
-      <button class="btn-add" style="margin-bottom:10px" onclick="syncEnviar()">📤 Enviar dados (este mostra o QR)</button>
-      <button class="btn-add" style="background:var(--accent2)" onclick="syncReceber()">📥 Receber dados (lê o QR do outro)</button>
+      <button class="btn-add" style="margin-bottom:10px" onclick="syncEnviar()">📤 Enviar por QR Code</button>
+      <button class="btn-add" style="background:var(--accent2);margin-bottom:10px" onclick="syncReceber()">📥 Receber por QR Code (câmera)</button>
+      <button class="btn-add" style="background:#25D366" onclick="enviarArquivoSync()">📎 Enviar por WhatsApp / arquivo</button>
+      <p class="hint" style="text-align:center;margin-top:8px;font-size:12px">Para receber por arquivo: o outro manda pelo WhatsApp, você toca no arquivo e escolhe <b>ELBS PDV</b>.</p>
       <div style="background:#fff7e6;border:1px solid #f0d089;border-radius:10px;padding:12px;margin-top:14px;color:#664d03;font-size:13px">
         <b>Para os dois ficarem iguais, faça 2 passos:</b><br>
         1️⃣ Um ENVIA e o outro RECEBE.<br>
@@ -2268,6 +2270,19 @@ function fecharSync(){
   pararCamera();
   document.getElementById('syncScreen').classList.remove('show');
 }
+// envia os dados como ARQUIVO (WhatsApp, e-mail, Drive...)
+function enviarArquivoSync(){
+  db.ultimaAlteracao=db.ultimaAlteracao||new Date().toISOString(); save();
+  const dados=JSON.stringify(db);
+  const ag=new Date(); const p=n=>String(n).padStart(2,'0');
+  const nome='ELBS-PDV-sync-'+ag.getFullYear()+p(ag.getMonth()+1)+p(ag.getDate())+'-'+p(ag.getHours())+p(ag.getMinutes())+'.json';
+  if(window.Android && typeof window.Android.enviarArquivo==='function'){
+    window.Android.enviarArquivo(nome, dados);
+    chkEnviado=true; atualizarCheck();
+  }else{
+    toast('Disponível apenas no app instalado');
+  }
+}
 // comprime o db e divide em fatias que cabem num QR
 function syncEnviar(){
   try{
@@ -2683,6 +2698,39 @@ document.addEventListener('focusin', function(ev){
 limparLixeiraAntiga();
 window.__dbChanged=false;
 setInterval(backupAutomatico, 10*60*1000);
+
+// ---- importar/sincronizar a partir de arquivo aberto no app (WhatsApp, Drive...) ----
+window.importarDeArquivoExterno=async function(){
+  try{
+    if(!(window.Android && typeof window.Android.pegarArquivoImportado==='function')) return;
+    const txt=window.Android.pegarArquivoImportado();
+    if(!txt) return;
+    let obj;
+    try{ obj=JSON.parse(String(txt).replace(/^\uFEFF/,'').trim()); }catch(e){ return; }
+    if(!obj || typeof obj!=='object' || !('produtos' in obj || 'secoes' in obj || 'historico' in obj)) return;
+    // pergunta: juntar (sincronizar) ou substituir
+    const juntar=await appConfirm('Recebido um arquivo do ELBS PDV!\n\nOK = SINCRONIZAR (juntar sem perder nada)\nCancelar = substituir tudo', '📲 Dados recebidos');
+    if(juntar){
+      const r=mesclarDB(obj);
+      db.ultimaSync=new Date().toISOString(); save();
+      renderComanda(); renderCadastro();
+      await appConfirm('✔ Sincronizado! '+r.add+' registro(s) recebido(s).','✔ Pronto');
+    }else{
+      // substituir (mesma validação do importar)
+      db=obj;
+      if(!db.produtos) db.produtos=[]; if(!db.secoes) db.secoes=[]; if(!db.historico) db.historico=[];
+      if(!db.caixas) db.caixas=[]; if(db.caixaAtual===undefined) db.caixaAtual=null;
+      if(!db.pagamentos) db.pagamentos=[...defaultPagamentos]; if(!db.comandasAbertas) db.comandasAbertas=[];
+      if(!db.lixeira) db.lixeira=[]; if(!db.ordemModo) db.ordemModo='alfabetica'; if(!db.sangrias) db.sangrias=[];
+      save();
+      comanda={}; window._resp=''; secaoAberta=null; comandaAtivaId=null; histData='__init__';
+      renderComanda(); renderCadastro();
+      toast('Dados substituídos ✔');
+    }
+  }catch(e){}
+};
+// tenta importar logo ao abrir (caso o app tenha sido aberto por um arquivo)
+setTimeout(()=>{ try{ window.importarDeArquivoExterno(); }catch(e){} }, 800);
 
 </script>
 </body>

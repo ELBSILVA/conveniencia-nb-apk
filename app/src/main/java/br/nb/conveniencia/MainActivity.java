@@ -19,9 +19,17 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 
 public class MainActivity extends AppCompatActivity {
+
+    private String pendingImportContent = null;
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -159,10 +167,53 @@ public class MainActivity extends AppCompatActivity {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 101);
         }
 
+        // se o app foi aberto ao tocar num arquivo (WhatsApp/Drive), lê o conteúdo
+        lerIntentArquivo(getIntent());
+
         webView.loadUrl("file:///android_asset/www/index.html");
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        lerIntentArquivo(intent);
+        if (pendingImportContent != null && webView != null) {
+            webView.evaluateJavascript("window.importarDeArquivoExterno && window.importarDeArquivoExterno();", null);
+        }
+    }
+
+    private void lerIntentArquivo(Intent intent) {
+        if (intent == null) return;
+        Uri uri = null;
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action)) {
+            uri = intent.getData();
+        } else if (Intent.ACTION_SEND.equals(action)) {
+            uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        }
+        if (uri == null) return;
+        try {
+            InputStream is = getContentResolver().openInputStream(uri);
+            BufferedReader br = new BufferedReader(new InputStreamReader(is, "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line).append("\n");
+            br.close();
+            pendingImportContent = sb.toString();
+        } catch (Exception e) {
+            pendingImportContent = null;
+        }
+    }
+
     public class WebAppBridge {
+        @JavascriptInterface
+        public String pegarArquivoImportado() {
+            String c = pendingImportContent;
+            pendingImportContent = null;
+            return c;
+        }
+
         @JavascriptInterface
         public void compartilhar(String texto) {
             try {
@@ -174,6 +225,31 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(chooser);
             } catch (Exception e) {
                 // ignora
+            }
+        }
+
+        // envia o arquivo de sincronia como ANEXO (aparece no WhatsApp, e-mail, Drive...)
+        @JavascriptInterface
+        public void enviarArquivo(String nomeArquivo, String conteudo) {
+            try {
+                File dir = new File(getCacheDir(), "compartilhar");
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, nomeArquivo);
+                FileOutputStream fos = new FileOutputStream(f);
+                fos.write(conteudo.getBytes("UTF-8"));
+                fos.flush();
+                fos.close();
+                Uri uri = FileProvider.getUriForFile(MainActivity.this,
+                        getPackageName() + ".fileprovider", f);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("application/json");
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent chooser = Intent.createChooser(send, "Enviar dados do ELBS PDV");
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(chooser);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Erro ao enviar o arquivo", Toast.LENGTH_SHORT).show());
             }
         }
 
