@@ -1288,7 +1288,7 @@ function renderContagemHome(){
   } else {
     html += lista.map(c=>{
       const d=new Date(c.criadoEm);
-      const nItens=Object.keys(c.fim||{}).length;
+      const nItens=(c.linhas||[]).filter(l=>l.qtd!==''&&l.qtd!=null).length;
       return `<div class="audit-item">
         <div class="audit-info">
           <b>${esc(c.nome||'(sem nome)')}</b>
@@ -1306,12 +1306,10 @@ function renderContagemHome(){
   box.innerHTML = html;
 }
 
-async function novaContagem(){
-  const nome = await appPrompt('Quem está fazendo a contagem?', 'Ex.: Leandro');
-  if(nome===null) return;
-  const nm = (nome||'').trim();
-  if(!nm) return toast('Informe o nome do conferente');
-  const c={ id:uid(), nome:nm, criadoEm:new Date().toISOString(),
+function novaContagem(){
+  // cria a contagem já e abre o formulário direto (sem prompt) — os produtos
+  // aparecem na hora; o nome do conferente é um campo no topo da própria tela.
+  const c={ id:uid(), nome:'', criadoEm:new Date().toISOString(),
             ini:{}, fim:{}, periodoDe:null, periodoAte:null, editadoEm:new Date().toISOString() };
   db.contagens.unshift(c);
   subirVersao();
@@ -1321,68 +1319,121 @@ async function novaContagem(){
 
 function editarContagem(id){ _contagemAtual=id; abrirFormContagem(id); }
 
+// volta para a lista; remove a contagem se ficou vazia (sem nome e sem itens)
+function voltarContagem(id){
+  const c=(db.contagens||[]).find(x=>x.id===id);
+  if(c){
+    // salva o que já foi digitado antes de sair (não perde o trabalho)
+    const inpNome=document.getElementById('contNome'); if(inpNome) c.nome=(inpNome.value||'').trim();
+    _lerLinhasDaTela(c);
+    const temAlgo=(c.linhas||[]).some(l=>l.qtd!==''&&l.qtd!=null);
+    if(!((c.nome||'').trim()) && !temAlgo){
+      db.contagens=db.contagens.filter(x=>x.id!==id);
+    }
+    subirVersao();
+  }
+  renderContagemHome();
+}
+
+// cada contagem guarda c.linhas = [{nome, qtd}] — independente do cadastro.
+// Ao abrir uma contagem nova, pré-carrega os produtos cadastrados como linhas,
+// mas a pessoa pode adicionar/remover o que quiser (controle dela).
+function garantirLinhas(c){
+  if(Array.isArray(c.linhas)) return;
+  c.linhas=[];
+  // pré-carrega produtos do cadastro (ordem alfabética por seção)
+  secoesOrdenadas().forEach(s=>{
+    produtosOrdenados(s.id).forEach(p=>{ c.linhas.push({nome:p.nome, qtd:''}); });
+  });
+  const vistos=new Set(c.linhas.map(l=>(l.nome||'').toLowerCase().trim()));
+  (db.produtos||[]).forEach(p=>{ const k=(p.nome||'').toLowerCase().trim(); if(!vistos.has(k)){ c.linhas.push({nome:p.nome, qtd:''}); vistos.add(k);} });
+}
+
+function _lerLinhasDaTela(c){
+  const rows=document.querySelectorAll('#contLinhas .cont-row');
+  c.linhas=[];
+  rows.forEach(r=>{
+    const n=r.querySelector('.cl-nome'); const q=r.querySelector('.cl-qtd');
+    const nome=n?(n.value||'').trim():'';
+    const qtd = q&&q.value.trim()!=='' ? +q.value : '';
+    if(nome) c.linhas.push({nome, qtd});
+  });
+}
+
 function abrirFormContagem(id){
   const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
+  garantirLinhas(c);
   const de = c.periodoDe || '';
   const ate = c.periodoAte || '';
   const vend = vendidoPorProduto(c.periodoDe, c.periodoAte);
-  const mostrados=new Set();
-  function linhaProduto(p){
-    mostrados.add(p.id);
-    const vf = c.fim[p.id]!=null ? c.fim[p.id] : '';
-    const vendido = vend[(p.nome||'').toLowerCase().trim()] || 0;
-    return `<div class="cont-row">
-      <div class="cont-nome">${esc(p.nome)}<br><small style="color:var(--muted)">vendido: ${vendido}</small></div>
-      <div class="cont-campos">
-        <label>Contei<input type="number" min="0" inputmode="numeric" id="cf-${p.id}" value="${vf}" placeholder="0"></label>
+
+  const linhasHtml = c.linhas.map((l,i)=>{
+    const vendido = vend[(l.nome||'').toLowerCase().trim()] || 0;
+    return `<div class="cont-row" data-i="${i}">
+      <div class="cont-nome">
+        <input class="cl-nome" type="text" value="${esc(l.nome||'')}" placeholder="Produto" style="width:100%;border:none;background:transparent;color:var(--txt);font-size:14px;padding:2px 0">
+        <small style="color:var(--muted)">vendido: ${vendido}</small>
       </div>
+      <div class="cont-campos">
+        <label>Contei<input class="cl-qtd" type="number" min="0" inputmode="numeric" value="${l.qtd!==''&&l.qtd!=null?l.qtd:''}" placeholder="0"></label>
+      </div>
+      <button class="btn-sm btn-vermelho" style="align-self:center" onclick="removerLinhaContagem('${c.id}',${i})">✕</button>
     </div>`;
-  }
-  // lista TODOS os produtos cadastrados, por seção; você só digita a quantidade contada
-  let linhas = secoesOrdenadas().map(s=>{
-    const prods=produtosOrdenados(s.id);
-    if(!prods.length) return '';
-    return `<div class="val-sec">📁 ${esc(s.nome)}</div>` + prods.map(linhaProduto).join('');
   }).join('');
-  // garante que nenhum produto suma: os que não entraram em nenhuma seção vão para "Outros"
-  const orfaos=(db.produtos||[]).filter(p=>!mostrados.has(p.id));
-  if(orfaos.length){
-    orfaos.sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt',{sensitivity:'base'}));
-    linhas += `<div class="val-sec">📁 Outros</div>` + orfaos.map(linhaProduto).join('');
-  }
 
   const html = `
     <div class="block">
-      <h3>📦 Contagem — ${esc(c.nome)}</h3>
-      <div class="hint" style="margin-top:0">Todos os produtos aparecem aqui. Vá digitando <b>quanto você contou</b> de cada um (como lançar nas mesas). O app mostra ao lado quanto foi <b>vendido</b> no período para você comparar.</div>
+      <h3>📦 Contagem</h3>
+      <div class="field" style="margin-bottom:10px">
+        <label style="font-size:12px;color:var(--muted)">Quem está contando?</label>
+        <input id="contNome" type="text" value="${esc(c.nome||'')}" placeholder="Ex.: Leandro" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--txt);font-size:15px;margin-top:4px">
+      </div>
+      <div class="hint" style="margin-top:0">Esta contagem é sua, independente. Os produtos cadastrados já vêm na lista; você pode <b>mudar o nome</b>, <b>incluir</b> ou <b>remover</b> itens. Digite quanto contou de cada um. Ao lado aparece quanto foi <b>vendido</b> (para você comparar depois, se quiser).</div>
       <div class="cont-periodo">
         <label>Vendas de<input type="datetime-local" id="contDe" value="${de}"></label>
         <label>até<input type="datetime-local" id="contAte" value="${ate}"></label>
       </div>
-      <div class="hint">Em branco = todas as vendas registradas. <button class="btn-sm" style="margin-left:6px" onclick="salvarContagem('${c.id}',true)">🔄 Atualizar vendido</button></div>
-      ${linhas || '<div class="hint">Nenhum produto cadastrado.</div>'}
+      <div class="hint">Em branco = todas as vendas. <button class="btn-sm" style="margin-left:6px" onclick="salvarContagem('${c.id}',true)">🔄 Atualizar vendido</button></div>
+      <div id="contLinhas">${linhasHtml}</div>
+      <button class="btn-sm" style="width:100%;margin-top:10px;background:var(--accent2);color:#fff;padding:11px" onclick="incluirLinhaContagem('${c.id}')">➕ Incluir produto</button>
     </div>
     <div style="display:flex;gap:8px;padding:0 14px 16px">
-      <button class="btn" style="flex:1;background:#555;color:#fff" onclick="renderContagemHome();irPara('contagem')">← Voltar</button>
+      <button class="btn" style="flex:1;background:#555;color:#fff" onclick="voltarContagem('${c.id}')">← Voltar</button>
       <button class="btn btn-azul" style="flex:1" onclick="salvarContagem('${c.id}')">💾 Salvar</button>
     </div>
     <div style="height:60px"></div>`;
   document.getElementById('contagemHome').innerHTML = html;
 }
 
+function incluirLinhaContagem(id){
+  const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
+  _lerLinhasDaTela(c);
+  const inpNome=document.getElementById('contNome'); if(inpNome) c.nome=(inpNome.value||'').trim();
+  c.linhas.push({nome:'', qtd:''});
+  abrirFormContagem(id);
+  // foca o campo nome da última linha
+  setTimeout(()=>{ const ns=document.querySelectorAll('#contLinhas .cl-nome'); if(ns.length) ns[ns.length-1].focus(); },80);
+}
+function removerLinhaContagem(id,i){
+  const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
+  _lerLinhasDaTela(c);
+  const inpNome=document.getElementById('contNome'); if(inpNome) c.nome=(inpNome.value||'').trim();
+  c.linhas.splice(i,1);
+  abrirFormContagem(id);
+}
+
 function salvarContagem(id, apenasReabrir){
   const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
-  c.fim={};
-  db.produtos.forEach(p=>{
-    const ef=document.getElementById('cf-'+p.id);
-    if(ef && ef.value.trim()!=='') c.fim[p.id]=+ef.value;
-  });
+  const inpNome=document.getElementById('contNome');
+  if(inpNome) c.nome=(inpNome.value||'').trim();
+  _lerLinhasDaTela(c);
   const de=document.getElementById('contDe'), ate=document.getElementById('contAte');
   c.periodoDe = de && de.value ? new Date(de.value).toISOString() : null;
   c.periodoAte = ate && ate.value ? new Date(ate.value).toISOString() : null;
   c.editadoEm=new Date().toISOString();
   subirVersao();
   if(apenasReabrir){ abrirFormContagem(id); toast('Vendido atualizado'); return; }
+  if(!c.nome) return toast('Informe quem está contando');
   toast('Contagem salva ✔');
   verContagem(id);
 }
@@ -1393,22 +1444,26 @@ function contagemAnterior(c){
     .filter(x=>x.id!==c.id && (x.criadoEm||'') < (c.criadoEm||''))
     .sort((a,b)=>(b.criadoEm||'').localeCompare(a.criadoEm||''))[0] || null;
 }
-// monta linhas de resultado (produto, inicial, vendido, esperado, contado, diferença)
-// inicial = o "contei" da contagem anterior (se houver). Sem anterior, mostra só contei x vendido.
+// qtd da contagem anterior para um nome (estoque inicial automático)
+function qtdAnterior(ant, nome){
+  if(!ant || !Array.isArray(ant.linhas)) return null;
+  const k=(nome||'').toLowerCase().trim();
+  const l=ant.linhas.find(x=>(x.nome||'').toLowerCase().trim()===k && x.qtd!==''&&x.qtd!=null);
+  return l ? +l.qtd : null;
+}
+// linhas de resultado: nome, inicial(anterior), vendido, esperado, contei, diferença
 function linhasResultado(c){
   const vend = vendidoPorProduto(c.periodoDe, c.periodoAte);
   const ant = contagemAnterior(c);
   const linhas=[];
-  secoesOrdenadas().forEach(s=>{
-    produtosOrdenados(s.id).forEach(p=>{
-      const contado = c.fim[p.id]!=null ? c.fim[p.id] : null;
-      if(contado===null) return; // só produtos que você contou
-      const vendido = vend[(p.nome||'').toLowerCase().trim()] || 0;
-      const ini = (ant && ant.fim && ant.fim[p.id]!=null) ? ant.fim[p.id] : null;
-      const esperado = ini!=null ? (ini - vendido) : null;
-      const dif = (esperado!=null) ? (contado - esperado) : null;
-      linhas.push({nome:p.nome, secao:s.nome, ini, vendido, esperado, contado, dif});
-    });
+  (c.linhas||[]).forEach(l=>{
+    if(l.qtd===''||l.qtd==null) return; // só o que foi contado
+    const contado=+l.qtd;
+    const vendido = vend[(l.nome||'').toLowerCase().trim()] || 0;
+    const ini = qtdAnterior(ant, l.nome);
+    const esperado = ini!=null ? (ini - vendido) : null;
+    const dif = (esperado!=null) ? (contado - esperado) : null;
+    linhas.push({nome:l.nome, ini, vendido, esperado, contado, dif});
   });
   return linhas;
 }
@@ -1447,7 +1502,7 @@ function verContagem(id){
       <div style="overflow-x:auto">
       <table class="cont-tabela">
         <thead><tr><th>Produto</th><th>Inic.</th><th>Vend.</th><th>Esper.</th><th>Contei</th><th>Dif.</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="6" style="text-align:center;color:#888">Nenhum produto conferido</td></tr>'}</tbody>
+        <tbody>${rows || '<tr><td colspan="6" style="text-align:center;color:#888">Nenhum produto contado</td></tr>'}</tbody>
       </table>
       </div>
       <div class="hint">${temAnterior?'Esperado = contagem anterior − vendido. Diferença = contei − esperado. ':'Inicial e esperado aparecem a partir da 2ª contagem (usa a anterior como ponto de partida). '}<span style="color:#c62828">Negativo</span> = falta; <span style="color:#e67e00">positivo</span> = sobra.</div>
@@ -1507,33 +1562,34 @@ async function excluirContagem(id){
   toast('Contagem excluída');
 }
 
-// comparar várias contagens do mesmo produto lado a lado
+// comparar várias contagens lado a lado (casa por NOME do produto)
 function compararContagens(){
   const lista=(db.contagens||[]).slice().sort((a,b)=> (a.criadoEm||'').localeCompare(b.criadoEm||''));
   if(lista.length<2) return toast('Faça pelo menos 2 contagens');
-  // conjunto de produtos conferidos em qualquer contagem
-  const prodIds=new Set();
-  lista.forEach(c=> Object.keys(c.fim||{}).forEach(id=>prodIds.add(id)));
-  const cols = lista.map(c=>`<th>${esc(c.nome)}</th>`).join('');
-  let rows='';
-  secoesOrdenadas().forEach(s=>{
-    produtosOrdenados(s.id).forEach(p=>{
-      if(!prodIds.has(p.id)) return;
-      const cells = lista.map(c=> `<td style="text-align:center">${c.fim[p.id]!=null?c.fim[p.id]:'—'}</td>`).join('');
-      // divergência entre conferentes?
-      const vals=lista.map(c=>c.fim[p.id]).filter(v=>v!=null);
-      const diverge = vals.length>1 && new Set(vals).size>1;
-      rows+=`<tr${diverge?' style="background:#fff3e0"':''}><td>${esc(p.nome)}${diverge?' ⚠️':''}</td>${cells}</tr>`;
-    });
-  });
+  // união de todos os nomes de produto contados em qualquer contagem
+  const nomes=[]; const vistos=new Set();
+  lista.forEach(c=>(c.linhas||[]).forEach(l=>{
+    if(l.qtd===''||l.qtd==null) return;
+    const k=(l.nome||'').toLowerCase().trim();
+    if(!vistos.has(k)){ vistos.add(k); nomes.push(l.nome); }
+  }));
+  nomes.sort((a,b)=>a.localeCompare(b,'pt',{sensitivity:'base'}));
+  const qtdDe=(c,nome)=>{ const k=(nome||'').toLowerCase().trim(); const l=(c.linhas||[]).find(x=>(x.nome||'').toLowerCase().trim()===k && x.qtd!==''&&x.qtd!=null); return l?+l.qtd:null; };
+  const cols = lista.map(c=>`<th>${esc(c.nome||'?')}</th>`).join('');
+  const rows = nomes.map(nome=>{
+    const cells = lista.map(c=>{ const q=qtdDe(c,nome); return `<td style="text-align:center">${q==null?'—':q}</td>`; }).join('');
+    const vals=lista.map(c=>qtdDe(c,nome)).filter(v=>v!=null);
+    const diverge = vals.length>1 && new Set(vals).size>1;
+    return `<tr${diverge?' style="background:#fff3e0"':''}><td>${esc(nome)}${diverge?' ⚠️':''}</td>${cells}</tr>`;
+  }).join('');
   const html=`
     <div class="block">
       <h3>⚖️ Comparar contagens</h3>
-      <div class="hint" style="margin-top:0">Quantidade <b>contada</b> por cada pessoa. Linhas em laranja = divergência entre conferentes.</div>
+      <div class="hint" style="margin-top:0">Quantidade <b>contada</b> por cada pessoa. Linhas em laranja = divergência entre as contagens.</div>
       <div style="overflow-x:auto">
       <table class="cont-tabela">
         <thead><tr><th>Produto</th>${cols}</tr></thead>
-        <tbody>${rows||'<tr><td colspan="9" style="text-align:center;color:#888">Sem produtos conferidos</td></tr>'}</tbody>
+        <tbody>${rows||'<tr><td colspan="9" style="text-align:center;color:#888">Sem produtos contados</td></tr>'}</tbody>
       </table>
       </div>
     </div>
