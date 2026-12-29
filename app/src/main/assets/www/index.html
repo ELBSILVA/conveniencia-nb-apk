@@ -514,6 +514,9 @@
       <div class="box"><div class="n" id="sumQtd">0</div><div class="l">Comandas</div></div>
       <div class="box"><div class="n" id="sumTotal">R$ 0</div><div class="l">Total</div></div>
     </div>
+    <div class="field" style="margin:0 0 10px">
+      <input id="inpBuscaHist" placeholder="🔎 Buscar por nº (0001) ou nome..." autocomplete="off" oninput="renderHistorico()">
+    </div>
     <div id="listHist"></div>
   </section>
 </main>
@@ -1989,17 +1992,30 @@ function onMudaData(){
 function renderHistorico(){
   renderCaixa();
   if(histData==='__init__'){ histData=hojeISO(); const i=document.getElementById('inpData'); if(i) i.value=histData; }
-  // filtra pelo dia selecionado (ou mostra tudo)
+  // busca por nº/nome (quando há busca, procura em TODO o histórico, ignora o dia)
+  const buscaEl=document.getElementById('inpBuscaHist');
+  const termo=(buscaEl?buscaEl.value:'').trim().toLowerCase();
   const todas=db.historico;
-  const h = histData ? todas.filter(c=>dataLocalISO(c.data)===histData) : todas;
+  let h;
+  if(termo){
+    h = todas.filter(c=>{
+      const cod=(c.codigo||'').toLowerCase();
+      const nom=(c.responsavel||'').toLowerCase();
+      // casa "1", "01", "0001" etc. pelo número também
+      const codNum=String(parseInt(c.codigo||'0',10));
+      return cod.includes(termo) || nom.includes(termo) || codNum===termo.replace(/^0+/,'');
+    });
+  }else{
+    h = histData ? todas.filter(c=>dataLocalISO(c.data)===histData) : todas;
+  }
 
   document.getElementById('sumQtd').textContent=h.length;
   document.getElementById('sumTotal').textContent=brl(h.reduce((a,x)=>a+x.total,0));
-  document.getElementById('btnTudo').classList.toggle('active', histData===null);
+  document.getElementById('btnTudo').classList.toggle('active', histData===null && !termo);
 
   const box=document.getElementById('listHist');
   if(!h.length){
-    const msg = histData ? 'Nenhuma comanda neste dia.' : 'Nenhuma comanda finalizada ainda.';
+    const msg = termo ? 'Nada encontrado para "'+esc(termo)+'".' : (histData ? 'Nenhuma comanda neste dia.' : 'Nenhuma comanda finalizada ainda.');
     box.innerHTML='<div class="empty"><div class="big">📊</div>'+msg+'</div>'; return;
   }
   box.innerHTML=h.map(c=>{
@@ -2012,7 +2028,7 @@ function renderHistorico(){
       <div class="hist-card">
         <div class="top">
           <div>
-            <div class="resp-nm">${c.responsavel?esc(c.responsavel):'Sem responsável'}</div>
+            <div class="resp-nm">${c.codigo?'<b style="color:var(--accent)">#'+c.codigo+'</b> · ':''}${c.responsavel?esc(c.responsavel):'Sem responsável'}</div>
             <div class="dt">${dt}</div>
           </div>
           <div style="text-align:right">
