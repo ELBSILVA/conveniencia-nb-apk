@@ -453,6 +453,14 @@
         1️⃣ Um ENVIA e o outro RECEBE.<br>
         2️⃣ Depois troque: o outro ENVIA e este RECEBE.
       </div>
+      <!-- checklist de confirmação -->
+      <div id="syncCheck" style="background:#f3f6f9;border:1px solid #d6dee6;border-radius:10px;padding:12px;margin-top:12px;color:#111;font-size:14px">
+        <b>Check-in da sincronização:</b>
+        <div id="chkEnviado" style="margin-top:8px">⬜ Dados enviados</div>
+        <div id="chkRecebido" style="margin-top:4px">⬜ Dados recebidos</div>
+        <div id="chkOk" style="margin-top:10px;font-weight:800;color:#1f9d4d;display:none">✅ Tudo sincronizado! Os dois aparelhos estão iguais.</div>
+        <button class="btn-cancel" style="margin-top:10px;padding:8px 12px;font-size:12px" onclick="resetCheck()">Reiniciar check-in</button>
+      </div>
     </div>
     <!-- área de envio (QRs) -->
     <div id="syncEnvio" style="display:none;text-align:center">
@@ -2233,11 +2241,20 @@ function mesclarDB(outro){
 
 /* ---------- Sincronização por QR Code ---------- */
 let qrFatias=[], qrIndex=0, syncStream=null, syncLoop=null;
+let chkEnviado=false, chkRecebido=false;
+function atualizarCheck(){
+  const e=document.getElementById('chkEnviado'), r=document.getElementById('chkRecebido'), ok=document.getElementById('chkOk');
+  if(e) e.innerHTML=(chkEnviado?'✅':'⬜')+' Dados enviados';
+  if(r) r.innerHTML=(chkRecebido?'✅':'⬜')+' Dados recebidos';
+  if(ok) ok.style.display=(chkEnviado&&chkRecebido)?'block':'none';
+}
+function resetCheck(){ chkEnviado=false; chkRecebido=false; atualizarCheck(); toast('Check-in reiniciado'); }
 function abrirSincronizar(){
   fecharMenu();
   document.getElementById('syncMenu').style.display='block';
   document.getElementById('syncEnvio').style.display='none';
   document.getElementById('syncCamera').style.display='none';
+  atualizarCheck();
   // status dos dados deste aparelho
   const box=document.getElementById('ultimaSyncBox');
   const fmt=iso=>{ const d=new Date(iso); return d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); };
@@ -2273,6 +2290,7 @@ function syncEnviar(){
       ? 'São '+total+' QR codes. No outro aparelho: "Receber" e passe um por um (◀ ▶).'
       : 'No outro aparelho: "Receber" e aponte a câmera para este QR.');
     mostrarQR();
+    chkEnviado=true; atualizarCheck();
   }catch(e){ toast('Erro ao gerar QR'); }
 }
 function mostrarQR(){
@@ -2358,6 +2376,7 @@ function montarEReceber(){
     else if(minhaAnt>deleAnt) aviso=' Este aparelho estava mais atualizado.';
     document.getElementById('syncStatus').textContent='✔ Sincronizado! '+r.add+' registro(s) recebido(s).'+aviso;
     renderComanda(); renderCadastro();
+    chkRecebido=true; atualizarCheck();
     toast('Sincronizado ✔');
     // mostra dica do 2º passo
     setTimeout(()=>{ document.getElementById('syncProgresso').innerHTML='<b>Falta um passo:</b> para os dois ficarem iguais, agora o OUTRO aparelho deve <b>Enviar</b> e ESTE aqui <b>Receber</b>.'; },100);
