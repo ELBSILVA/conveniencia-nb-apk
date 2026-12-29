@@ -366,7 +366,7 @@
   <button class="drawer-item" onclick="irPara('cadastro')">➕ Cadastro (seções, produtos, pagamentos)</button>
   <button class="drawer-item" onclick="abrirEditarProdutos()">💲 Editar produtos (nome/preço)</button>
   <button class="drawer-item" onclick="irPara('auditoria')">🗂️ Auditoria (lixeira 30 dias)</button>
-  <button class="drawer-item" onclick="exportarBackup()">⬇️ Exportar backup</button>
+  <button class="drawer-item" onclick="exportarBackup()">💾 Salvar backup (escolher pasta)</button>
   <button class="drawer-item" onclick="document.getElementById('inpImport').click()">⬆️ Importar backup</button>
   <button class="drawer-item" onclick="relatorioPDF()">📄 Relatório (dia/tudo)</button>
   <button class="drawer-item" onclick="abrirRelatorioPeriodo()">📆 Relatório por período</button>
@@ -2009,8 +2009,14 @@ async function delHist(id){
    BACKUP (exportar / importar) + RELATÓRIO PDF
    ============================================================ */
 function exportarBackup(){
+  // guarda a data/hora do backup dentro do arquivo também
+  db.backupData = new Date().toISOString();
+  save();
   const dados = JSON.stringify(db, null, 2);
-  const nome = 'conveniencia-nb-backup-'+hojeISO()+'.json';
+  const ag=new Date();
+  const p=n=>String(n).padStart(2,'0');
+  const carimbo = ag.getFullYear()+'-'+p(ag.getMonth()+1)+'-'+p(ag.getDate())+'_'+p(ag.getHours())+'h'+p(ag.getMinutes());
+  const nome = 'ELBS-PDV-backup-'+carimbo+'.json';
   fecharMenu();
   // 1) ponte nativa do app: abre o seletor "Salvar em..." do Android (você escolhe a pasta)
   if(window.Android && typeof window.Android.salvarBackup==='function'){
@@ -2063,7 +2069,13 @@ async function importarBackup(ev){
       save();
       comanda={}; window._resp=''; secaoAberta=null; comandaAtivaId=null; histData='__init__';
       fecharMenu(); irPara('comanda'); renderCadastro();
-      toast('Backup importado ✔');
+      // informa a data/hora em que o backup foi feito
+      if(novo.backupData){
+        const d=new Date(novo.backupData);
+        await appConfirm('Backup importado com sucesso!\n\nFeito em: '+d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}), '✔ Importado');
+      }else{
+        toast('Backup importado ✔');
+      }
     }catch(err){
       toast('Erro ao importar o backup');
     }
