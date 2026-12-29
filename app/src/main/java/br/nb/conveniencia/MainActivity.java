@@ -1,10 +1,13 @@
 package br.nb.conveniencia;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -14,6 +17,8 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import java.io.OutputStream;
 
 public class MainActivity extends AppCompatActivity {
@@ -87,6 +92,27 @@ public class MainActivity extends AppCompatActivity {
 
         // WebChromeClient: habilita <input type=file> (trocar logo)
         webView.setWebChromeClient(new WebChromeClient() {
+            // permite a câmera dentro do WebView (leitura de QR Code)
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    for (String res : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                            if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA)
+                                    == PackageManager.PERMISSION_GRANTED) {
+                                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                            } else {
+                                ActivityCompat.requestPermissions(MainActivity.this,
+                                        new String[]{Manifest.permission.CAMERA}, 101);
+                                request.deny();
+                            }
+                            return;
+                        }
+                    }
+                    request.deny();
+                });
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view,
                                              ValueCallback<Uri[]> callback,
@@ -126,6 +152,12 @@ public class MainActivity extends AppCompatActivity {
 
         // ponte JS -> Android para compartilhar texto (WhatsApp, e-mail, etc.)
         webView.addJavascriptInterface(new WebAppBridge(), "Android");
+
+        // pede permissão de câmera (para ler QR Code de sincronização)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, 101);
+        }
 
         webView.loadUrl("file:///android_asset/www/index.html");
     }
