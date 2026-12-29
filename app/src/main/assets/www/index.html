@@ -1278,6 +1278,7 @@ function vendidoPorProduto(deISO, ateISO){
 function renderContagemHome(){
   const box=document.getElementById('contagemHome');
   if(!box) return;
+  if(!Array.isArray(db.contagens)) db.contagens=[];
   const lista=(db.contagens||[]).slice().sort((a,b)=> (b.criadoEm||'').localeCompare(a.criadoEm||''));
   let html = `<button class="btn btn-azul" style="width:100%;margin-bottom:10px" onclick="novaContagem()">➕ Nova contagem</button>`;
 
@@ -1309,14 +1310,19 @@ function renderContagemHome(){
 }
 
 function novaContagem(){
-  // cria a contagem já e abre o formulário direto (sem prompt) — os produtos
-  // aparecem na hora; o nome do conferente é um campo no topo da própria tela.
-  const c={ id:uid(), nome:'', criadoEm:new Date().toISOString(),
-            ini:{}, fim:{}, periodoDe:null, periodoAte:null, editadoEm:new Date().toISOString() };
-  db.contagens.unshift(c);
-  subirVersao();
-  _contagemAtual=c.id;
-  abrirFormContagem(c.id);
+  try{
+    if(!Array.isArray(db.contagens)) db.contagens=[];
+    // cria a contagem já e abre o formulário direto (sem prompt) — os produtos
+    // aparecem na hora; o nome do conferente é um campo no topo da própria tela.
+    const c={ id:uid(), nome:'', criadoEm:new Date().toISOString(),
+              linhas:null, periodoDe:null, periodoAte:null, editadoEm:new Date().toISOString() };
+    db.contagens.unshift(c);
+    try{ subirVersao(); }catch(e){}
+    _contagemAtual=c.id;
+    abrirFormContagem(c.id);
+  }catch(e){
+    try{ toast('Erro ao abrir contagem: '+e.message); }catch(_){ alert('Erro: '+e.message); }
+  }
 }
 
 function editarContagem(id){ _contagemAtual=id; abrirFormContagem(id); }
@@ -1365,6 +1371,8 @@ function _lerLinhasDaTela(c){
 }
 
 function abrirFormContagem(id){
+ try{
+  if(!Array.isArray(db.contagens)) db.contagens=[];
   const c=(db.contagens||[]).find(x=>x.id===id); if(!c) return;
   garantirLinhas(c);
   const de = c.periodoDe || '';
@@ -1407,6 +1415,9 @@ function abrirFormContagem(id){
     </div>
     <div style="height:60px"></div>`;
   document.getElementById('contagemHome').innerHTML = html;
+ }catch(e){
+  try{ toast('Erro na contagem: '+e.message); }catch(_){ alert('Erro: '+e.message); }
+ }
 }
 
 function incluirLinhaContagem(id){
