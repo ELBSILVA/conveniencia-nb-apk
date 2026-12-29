@@ -10,15 +10,19 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import java.io.OutputStream;
 
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private ActivityResultLauncher<Intent> fileChooserLauncher;
+    private ActivityResultLauncher<Intent> saveFileLauncher;
+    private String pendingBackupContent = null;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -45,6 +49,26 @@ public class MainActivity extends AppCompatActivity {
                 }
                 filePathCallback.onReceiveValue(results);
                 filePathCallback = null;
+            });
+
+        // registra o launcher para SALVAR o backup onde o usuário escolher
+        saveFileLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null
+                        && pendingBackupContent != null) {
+                    Uri uri = result.getData().getData();
+                    try {
+                        OutputStream os = getContentResolver().openOutputStream(uri);
+                        os.write(pendingBackupContent.getBytes("UTF-8"));
+                        os.flush();
+                        os.close();
+                        Toast.makeText(this, "Backup salvo com sucesso", Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Erro ao salvar o backup", Toast.LENGTH_LONG).show();
+                    }
+                }
+                pendingBackupContent = null;
             });
 
         webView = new WebView(this);
@@ -103,6 +127,40 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception e) {
                 // ignora
             }
+        }
+
+        @JavascriptInterface
+        public void salvarBackup(String nomeArquivo, String conteudo) {
+            pendingBackupContent = conteudo;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    intent.putExtra(Intent.EXTRA_TITLE, nomeArquivo);
+                    saveFileLauncher.launch(intent);
+                } catch (Exception e) {
+                    pendingBackupContent = null;
+                    Toast.makeText(MainActivity.this, "Não foi possível abrir o seletor", Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void compartilharBackup(String nomeArquivo, String conteudo) {
+            // alternativa: compartilhar o JSON como anexo via apps
+            pendingBackupContent = conteudo;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    intent.putExtra(Intent.EXTRA_TITLE, nomeArquivo);
+                    saveFileLauncher.launch(intent);
+                } catch (Exception e) {
+                    pendingBackupContent = null;
+                }
+            });
         }
     }
 

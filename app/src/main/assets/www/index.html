@@ -1579,12 +1579,18 @@ async function delHist(id){
    ============================================================ */
 function exportarBackup(){
   const dados = JSON.stringify(db, null, 2);
+  const nome = 'conveniencia-nb-backup-'+hojeISO()+'.json';
+  fecharMenu();
+  // 1) ponte nativa do app: abre o seletor "Salvar em..." do Android (você escolhe a pasta)
+  if(window.Android && typeof window.Android.salvarBackup==='function'){
+    window.Android.salvarBackup(nome, dados);
+    return;
+  }
+  // 2) fallback navegador: download padrão
   const blob = new Blob([dados], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const hoje = hojeISO();
-  a.href = url;
-  a.download = 'conveniencia-nb-backup-'+hoje+'.json';
+  a.href = url; a.download = nome;
   document.body.appendChild(a); a.click(); a.remove();
   URL.revokeObjectURL(url);
   toast('Backup exportado');
@@ -1747,6 +1753,14 @@ catch(e){
   // se algo falhar, ainda assim bloqueia a tela por segurança
   var ls=document.getElementById('lockScreen'); if(ls) ls.style.display='flex';
 }
+
+// garante que o campo em foco fique visível acima do teclado
+document.addEventListener('focusin', function(ev){
+  const el=ev.target;
+  if(el && (el.tagName==='INPUT'||el.tagName==='TEXTAREA'||el.tagName==='SELECT')){
+    setTimeout(()=>{ try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(_){ } }, 300);
+  }
+});
 
 </script>
 </body>
