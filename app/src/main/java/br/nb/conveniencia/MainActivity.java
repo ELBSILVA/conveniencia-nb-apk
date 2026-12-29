@@ -96,10 +96,26 @@ public class MainActivity extends AppCompatActivity {
                 }
                 filePathCallback = callback;
                 try {
+                    // descobre o tipo pedido pelo <input accept="...">
+                    boolean querImagem = false;
+                    String[] aceita = params.getAcceptTypes();
+                    if (aceita != null) {
+                        for (String a : aceita) {
+                            if (a != null && a.contains("image")) { querImagem = true; break; }
+                        }
+                    }
                     Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType("image/*");
-                    fileChooserLauncher.launch(Intent.createChooser(intent, "Selecionar logo"));
+                    if (querImagem) {
+                        intent.setType("image/*");
+                    } else {
+                        // backup .json e outros: mostra todos os arquivos
+                        intent.setType("*/*");
+                        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                            new String[]{"application/json", "text/plain", "application/octet-stream", "*/*"});
+                    }
+                    String titulo = querImagem ? "Selecionar imagem" : "Selecionar arquivo";
+                    fileChooserLauncher.launch(Intent.createChooser(intent, titulo));
                 } catch (Exception e) {
                     filePathCallback = null;
                     return false;

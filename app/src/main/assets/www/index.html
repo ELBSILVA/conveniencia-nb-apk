@@ -1836,28 +1836,48 @@ function exportarBackup(){
 
 async function importarBackup(ev){
   const file = ev.target.files && ev.target.files[0];
-  if(!file) return;
+  if(!file){ toast('Nenhum arquivo selecionado'); return; }
   const reader = new FileReader();
+  reader.onerror = ()=>{ toast('Não consegui ler o arquivo'); ev.target.value=''; };
   reader.onload = async e=>{
     try{
-      const novo = JSON.parse(e.target.result);
-      if(!novo || typeof novo!=='object' || !('produtos' in novo)) throw 0;
+      let txt = e.target.result || '';
+      // remove BOM e espaços nas pontas
+      txt = String(txt).replace(/^\uFEFF/, '').trim();
+      // se vier algum lixo antes/depois, tenta pegar do primeiro { ao último }
+      if(txt && txt[0] !== '{'){
+        const ini=txt.indexOf('{'), fim=txt.lastIndexOf('}');
+        if(ini>=0 && fim>ini) txt = txt.slice(ini, fim+1);
+      }
+      let novo;
+      try{ novo = JSON.parse(txt); }
+      catch(e2){ toast('Arquivo não é um backup válido (JSON)'); ev.target.value=''; return; }
+      // aceita se tiver qualquer uma das chaves principais
+      const ok = novo && typeof novo==='object' && ('produtos' in novo || 'secoes' in novo || 'historico' in novo);
+      if(!ok){ toast('Este arquivo não parece um backup do app'); ev.target.value=''; return; }
       if(!await appConfirm('Importar este backup vai SUBSTITUIR todos os dados atuais deste aparelho. Continuar?')) { ev.target.value=''; return; }
       db = novo;
+      // garante campos (compatibilidade com backups antigos)
+      if(!db.produtos) db.produtos=[];
+      if(!db.secoes) db.secoes=[];
+      if(!db.historico) db.historico=[];
       if(!db.caixas) db.caixas=[];
       if(db.caixaAtual===undefined) db.caixaAtual=null;
       if(!db.pagamentos) db.pagamentos=[...defaultPagamentos];
       if(!db.comandasAbertas) db.comandasAbertas=[];
+      if(!db.lixeira) db.lixeira=[];
+      if(!db.ordemModo) db.ordemModo='alfabetica';
       save();
       comanda={}; window._resp=''; secaoAberta=null; comandaAtivaId=null; histData='__init__';
-      renderComanda(); renderCadastro();
+      fecharMenu(); irPara('comanda'); renderCadastro();
       toast('Backup importado ✔');
     }catch(err){
-      toast('Arquivo inválido');
+      toast('Erro ao importar o backup');
     }
     ev.target.value='';
   };
-  reader.readAsText(file);
+  try{ reader.readAsText(file, 'UTF-8'); }
+  catch(e){ toast('Não consegui abrir o arquivo'); ev.target.value=''; }
 }
 
 function relatorioPDF(){
