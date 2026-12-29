@@ -715,7 +715,20 @@ function corSecao(id){
 function comandaAtiva(){ return db.comandasAbertas.find(c=>c.id===comandaAtivaId) || null; }
 function salvarComandaAtiva(){
   const c=comandaAtiva();
-  if(c){ c.itens=comanda; c.nome=window._resp||c.nome; save(); }
+  if(c){ c.itens=comanda; c.nome=window._resp||c.nome; save(); backupComanda(c); }
+}
+// guarda automaticamente um snapshot de cada comanda, indexado pelo código
+const BKP_MESAS_KEY='conveniencia_nb_bkp_mesas_v1';
+function backupComanda(c){
+  if(!c || !c.codigo) return;
+  try{
+    const m=JSON.parse(localStorage.getItem(BKP_MESAS_KEY)||'{}');
+    m[c.codigo]={ codigo:c.codigo, nome:c.nome, itens:c.itens, balcao:!!c.balcao, em:Date.now() };
+    // limpa backups de mesas com mais de 7 dias
+    const limite=Date.now()-7*24*60*60*1000;
+    Object.keys(m).forEach(k=>{ if(m[k].em<limite) delete m[k]; });
+    localStorage.setItem(BKP_MESAS_KEY, JSON.stringify(m));
+  }catch(e){}
 }
 function save(){ localStorage.setItem(DB_KEY, JSON.stringify(db)); window.__dbChanged=true; }
 
@@ -744,6 +757,30 @@ function restaurarBackupAuto(em){
     renderComanda(); toast('Backup restaurado ✔');
     renderAuditoria();
   }catch(e){ toast('Erro ao restaurar'); }
+}
+// restaura uma mesa/balcão específica (reabre a comanda com os itens do backup)
+async function restaurarMesa(cod){
+  try{
+    const mesas=JSON.parse(localStorage.getItem(BKP_MESAS_KEY)||'{}');
+    const m=mesas[cod]; if(!m) return;
+    if(!await appConfirm('Restaurar a mesa/balcão #'+cod+' ("'+(m.nome||'')+'") com '+Object.values(m.itens||{}).reduce((a,q)=>a+q,0)+' item(ns)?')) return;
+    // se já existe aberta com esse código, atualiza; senão recria
+    let c=db.comandasAbertas.find(x=>x.codigo===cod);
+    if(c){ c.itens=Object.assign({},m.itens); c.nome=m.nome; }
+    else{ c={id:uid(), codigo:cod, nome:m.nome, balcao:m.balcao, itens:Object.assign({},m.itens), aberta:new Date().toISOString()}; db.comandasAbertas.unshift(c); }
+    save();
+    toast('Mesa #'+cod+' restaurada ✔');
+    abrirComanda(c.id);
+  }catch(e){ toast('Erro ao restaurar a mesa'); }
+}
+async function apagarBkpMesa(cod){
+  if(!await appConfirm('Apagar o backup da mesa/balcão #'+cod+'?')) return;
+  try{
+    const mesas=JSON.parse(localStorage.getItem(BKP_MESAS_KEY)||'{}');
+    delete mesas[cod];
+    localStorage.setItem(BKP_MESAS_KEY, JSON.stringify(mesas));
+    renderAuditoria(); toast('Backup da mesa apagado');
+  }catch(e){}
 }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function brl(v){ return 'R$ ' + Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -1110,22 +1147,51 @@ function salvarTodosValores(){
 function renderAuditoria(){
   limparLixeiraAntiga();
   const box=document.getElementById('listAuditoria');
-  // ---- backups automáticos (10 em 10 min) ----
   let bkpHtml='';
+
+  // ---- último backup manual salvo ----
+  if(db.backupData){
+    const d=new Date(db.backupData);
+    bkpHtml+=`<div class="val-sec" style="margin-top:0">💾 Último backup salvo</div>
+      <div class="audit-item">
+        <div class="audit-info"><b>${d.toLocaleDateString('pt-BR')} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</b><span>backup que você salvou manualmente</span></div>
+        <div class="audit-acts"><button class="audit-rest" onclick="exportarBackup()">💾 Salvar de novo</button></div>
+      </div>`;
+  }
+
+  // ---- backups automáticos (10 em 10 min) ----
   try{
     const lista=JSON.parse(localStorage.getItem(AUTO_BKP_KEY)||'[]');
     if(lista.length){
-      bkpHtml=`<div class="val-sec" style="margin-top:0">💾 Backups automáticos</div>`+
+      bkpHtml+=`<div class="val-sec">🔄 Backups automáticos (a cada 10 min)</div>`+
         lista.map(b=>{
           const d=new Date(b.em);
           return `<div class="audit-item">
-            <div class="audit-info"><b>Backup ${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</b><span>cópia automática de segurança</span></div>
+            <div class="audit-info"><b>${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</b><span>cópia automática de segurança</span></div>
             <div class="audit-acts"><button class="audit-rest" onclick="restaurarBackupAuto(${b.em})">↩️ Restaurar</button></div>
           </div>`;
         }).join('');
-      bkpHtml+=`<div class="val-sec">🗑️ Itens apagados</div>`;
     }
   }catch(e){}
+
+  // ---- backups de cada mesa/balcão (por código) ----
+  try{
+    const mesas=JSON.parse(localStorage.getItem(BKP_MESAS_KEY)||'{}');
+    const chaves=Object.keys(mesas).sort((a,b)=>mesas[b].em-mesas[a].em);
+    if(chaves.length){
+      bkpHtml+=`<div class="val-sec">🪑 Backups por mesa/balcão</div>`+
+        chaves.map(cod=>{
+          const m=mesas[cod]; const d=new Date(m.em);
+          const nitens=Object.values(m.itens||{}).reduce((a,q)=>a+q,0);
+          return `<div class="audit-item">
+            <div class="audit-info"><b>${m.balcao?'🏃':'🪑'} #${cod} · ${esc(m.nome||'')}</b><span>${nitens} item(ns) · ${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></div>
+            <div class="audit-acts"><button class="audit-rest" onclick="restaurarMesa('${cod}')">↩️ Restaurar</button><button class="audit-del" onclick="apagarBkpMesa('${cod}')">🗑️</button></div>
+          </div>`;
+        }).join('');
+    }
+  }catch(e){}
+
+  if(db.lixeira.length) bkpHtml+=`<div class="val-sec">🗑️ Itens apagados</div>`;
 
   if(!db.lixeira.length){ box.innerHTML=bkpHtml+'<div class="hint">Nenhum item apagado. Tudo que você excluir aparecerá aqui.</div>'; return; }
   box.innerHTML=bkpHtml+db.lixeira.map(it=>{
@@ -1465,8 +1531,8 @@ function renderComanda(){
         html+=`
           <div class="hist-card" style="cursor:pointer;display:flex;align-items:center;gap:10px" onclick="abrirComanda('${c.id}')">
             <div style="flex:1;min-width:0">
-              <div class="resp-nm">${c.balcao?'🏃':'🪑'} ${esc(c.nome)}</div>
-              <div class="dt">${c.codigo?'Comanda '+c.codigo+' · ':''}${qtd} item(ns)</div>
+              <div class="resp-nm">${c.codigo?'<b style="color:var(--accent)">#'+c.codigo+'</b> · ':''}${c.balcao?'🏃':'🪑'} ${esc(c.nome)}</div>
+              <div class="dt">${qtd} item(ns)</div>
             </div>
             <div class="vl">${brl(tot)}</div>
             <button class="hdel" onclick="excluirComanda('${c.id}',event)">🗑️</button>
