@@ -623,6 +623,11 @@ if(!db.caixas) db.caixas=[];
 if(db.caixaAtual===undefined) db.caixaAtual=null;
 if(!db.comandasAbertas) db.comandasAbertas=[];
 if(!db.ordemModo) db.ordemModo='alfabetica'; // 'alfabetica' | 'personalizada'
+if(db.contador===undefined) db.contador=0;   // código sequencial de comandas/vendas
+function proximoCodigo(){
+  db.contador=(db.contador||0)+1;
+  return String(db.contador).padStart(4,'0'); // 0001, 0002...
+}
 if(!db.lixeira) db.lixeira=[];           // itens apagados (auditoria) por 30 dias
 if(!db.backups) db.backups=[];           // backups automáticos locais
 
@@ -1379,13 +1384,13 @@ async function novaComanda(){
   if(nome===null) return;
   const nm=nome.trim();
   if(!nm) return toast('Informe um nome ou mesa');
-  const c={id:uid(), nome:nm, itens:{}, aberta:new Date().toISOString()};
+  const c={id:uid(), codigo:proximoCodigo(), nome:nm, itens:{}, aberta:new Date().toISOString()};
   db.comandasAbertas.unshift(c); save();
   abrirComanda(c.id);
 }
 function novoBalcao(){
   // venda rápida: cria comanda "Balcão" e já abre nos produtos para finalizar na hora
-  const c={id:uid(), nome:'Balcão', balcao:true, itens:{}, aberta:new Date().toISOString()};
+  const c={id:uid(), codigo:proximoCodigo(), nome:'Balcão', balcao:true, itens:{}, aberta:new Date().toISOString()};
   db.comandasAbertas.unshift(c); save();
   abrirComanda(c.id);
 }
@@ -1442,7 +1447,7 @@ function renderComanda(){
           <div class="hist-card" style="cursor:pointer;display:flex;align-items:center;gap:10px" onclick="abrirComanda('${c.id}')">
             <div style="flex:1;min-width:0">
               <div class="resp-nm">${c.balcao?'🏃':'🪑'} ${esc(c.nome)}</div>
-              <div class="dt">${qtd} item(ns)</div>
+              <div class="dt">${c.codigo?'Comanda '+c.codigo+' · ':''}${qtd} item(ns)</div>
             </div>
             <div class="vl">${brl(tot)}</div>
             <button class="hdel" onclick="excluirComanda('${c.id}',event)">🗑️</button>
@@ -1639,7 +1644,8 @@ function verCupom(){
   const itensIds=Object.keys(comanda);
   if(!itensIds.length) return toast('Nenhum item na comanda');
   const ca=comandaAtiva();
-  const nome = ca ? ca.nome : (window._resp||'Comanda');
+  const codigo = ca && ca.codigo ? ca.codigo : null;
+  const agora=new Date();
   let total=0;
   const linhas=itensIds.map(id=>{
     const p=db.produtos.find(x=>x.id===id); if(!p) return null;
@@ -1647,11 +1653,12 @@ function verCupom(){
     return {nome:p.nome, q, valor:p.valor, sub};
   }).filter(Boolean);
 
-  // HTML do cupom (mostra na tela)
+  // HTML do cupom (cabeçalho simples: nome, data/hora e código)
   const corpo=`
     <style>
-      #pdfBody h1{font-size:20px;margin:0 0 2px;color:#111;text-align:center}
-      #pdfBody .sub{color:#666;font-size:13px;margin-bottom:14px;text-align:center}
+      #pdfBody h1{font-size:20px;margin:0 0 4px;color:#111;text-align:center}
+      #pdfBody .sub{color:#666;font-size:13px;margin-bottom:6px;text-align:center}
+      #pdfBody .cod{font-size:22px;font-weight:bold;text-align:center;color:#111;margin-bottom:14px;letter-spacing:1px}
       #pdfBody table{width:100%;border-collapse:collapse;margin-bottom:12px;font-size:14px}
       #pdfBody td,#pdfBody th{padding:6px 4px;border-bottom:1px dashed #ccc;color:#111}
       #pdfBody th{text-align:left;border-bottom:1px solid #333}
@@ -1659,7 +1666,8 @@ function verCupom(){
       #pdfBody .tot{font-size:20px;font-weight:bold;text-align:right;margin-top:6px;color:#111}
     </style>
     <h1>${esc(nomeApp())}</h1>
-    <div class="sub">Cupom — ${esc(nome)} &nbsp;•&nbsp; ${new Date().toLocaleString('pt-BR')}</div>
+    <div class="sub">${agora.toLocaleDateString('pt-BR')} às ${agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div>
+    ${codigo?`<div class="cod">Comanda ${codigo}</div>`:''}
     <table>
       <tr><th>Qtd</th><th>Item</th><th class="r">Unit.</th><th class="r">Subtotal</th></tr>
       ${linhas.map(l=>`<tr><td>${l.q}x</td><td>${esc(l.nome)}</td><td class="r">${brl(l.valor)}</td><td class="r">${brl(l.sub)}</td></tr>`).join('')}
@@ -1669,12 +1677,13 @@ function verCupom(){
   document.getElementById('pdfScreen').classList.add('show');
   document.getElementById('pdfScreen').scrollTop=0;
 
-  // texto para WhatsApp
-  let txt=`*${nomeApp()}*\nCupom — ${nome}\n${new Date().toLocaleString('pt-BR')}\n\n`;
-  txt+=linhas.map(l=>`${l.q}x ${l.nome} — ${brl(l.sub)}`).join('\n');
+  // texto para WhatsApp (sem forma de pagamento — é só acompanhamento)
+  let txt=`*${nomeApp()}*\n${agora.toLocaleDateString('pt-BR')} às ${agora.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}\n`;
+  if(codigo) txt+=`*Comanda ${codigo}*\n`;
+  txt+=`\n`+linhas.map(l=>`${l.q}x ${l.nome} — ${brl(l.sub)}`).join('\n');
   txt+=`\n\n*TOTAL: ${brl(total)}*`;
   window.__relatorioTxt=txt;
-  window.__relatorioTitulo='Cupom — '+nome;
+  window.__relatorioTitulo='Comanda '+(codigo||'');
 }
 
 // pede o PIN/senha antes de uma ação sensível (limpar, excluir, editar)
@@ -1806,8 +1815,10 @@ function confirmarPagamento(){
     return {nome:p.nome, valor:p.valor, qtd:comanda[id], subtotal:p.valor*comanda[id]};
   });
   const cxAberto=caixaAberto();
+  const caAtual=comandaAtiva();
   db.historico.unshift({
     id:uid(), data:new Date().toISOString(),
+    codigo: caAtual && caAtual.codigo ? caAtual.codigo : null,
     responsavel: notaNome || window._resp || '', total:tot,
     pagamento:pag.nome, pagTipo:pag.tipo, notaNome,
     recebido, troco, itens,
