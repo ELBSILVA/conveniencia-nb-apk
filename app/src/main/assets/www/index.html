@@ -1209,7 +1209,7 @@ function salvarValor(id){
   if(!nome) return toast('Digite o nome');
   if(isNaN(novo)||novo<0) return toast('Valor inválido');
   const p=db.produtos.find(x=>x.id===id);
-  if(p){ p.nome=nome; p.valor=novo; save(); renderComanda(); renderCadastro(); toast('Produto atualizado'); }
+  if(p){ p.nome=nome; p.valor=novo; p.editadoEm=new Date().toISOString(); subirVersao(); renderComanda(); renderCadastro(); toast('Produto atualizado'); }
 }
 function salvarTodosValores(){
   let ok=0;
@@ -1219,10 +1219,12 @@ function salvarTodosValores(){
     if(inp){
       const n=parseFloat(String(inp.value).replace(',','.'));
       const nome=inpN?inpN.value.trim():p.nome;
-      if(!isNaN(n)&&n>=0&&nome){ p.nome=nome; p.valor=n; ok++; }
+      if(!isNaN(n)&&n>=0&&nome){
+        if(p.nome!==nome || p.valor!==n){ p.nome=nome; p.valor=n; p.editadoEm=new Date().toISOString(); ok++; }
+      }
     }
   });
-  save(); renderComanda(); renderCadastro();
+  subirVersao(); renderComanda(); renderCadastro();
   toast(ok+' produto(s) salvos');
 }
 
@@ -1482,7 +1484,7 @@ function moverProduto(id,dir){
 }
 function setCorSecao(id, cor){
   const s=db.secoes.find(x=>x.id===id); if(!s) return;
-  s.cor=cor; save(); renderCadastro(); renderComanda();
+  s.cor=cor; s.editadoEm=new Date().toISOString(); subirVersao(); renderCadastro(); renderComanda();
 }
 /* ---- foto do produto (PNG) ---- */
 let _fotoProdId=null;
@@ -1505,7 +1507,7 @@ function onFotoProduto(ev){
       cv.getContext('2d').drawImage(img,0,0,w,h);
       const dataUrl=cv.toDataURL('image/png');
       const p=db.produtos.find(x=>x.id===_fotoProdId);
-      if(p){ p.foto=dataUrl; save(); renderCadastro(); renderComanda(); toast('Foto adicionada ✔'); }
+      if(p){ p.foto=dataUrl; p.editadoEm=new Date().toISOString(); subirVersao(); renderCadastro(); renderComanda(); toast('Foto adicionada ✔'); }
       _fotoProdId=null;
     };
     img.onerror=()=>{ toast('Imagem inválida'); _fotoProdId=null; };
